@@ -57,7 +57,7 @@ resource "aws_iam_role_policy" "dynamodb_access" {
         "dynamodb:Scan",
         "dynamodb:DescribeTable"
       ]
-      Resource = "arn:aws:dynamodb:*:${data.aws_caller_identity.current.account_id}:table/${var.dynamodb_table_name}"
+      Resource = "${var.dynamodb_table_name}"
     }]
   })
 }
