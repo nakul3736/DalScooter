@@ -1,5 +1,6 @@
 provider "aws" {
   region = var.aws_region
+  profile = "default"
 }
 
 module "vpc" {
@@ -18,4 +19,9 @@ module "dynamodb" {
   }
   suffix    = var.resource_suffix
   depends_on = [module.vpc]
+}
+
+module "cognito" {
+  source          = "./modules/cognito"
+  user_pool_name  = "dalscooter-user-pool-basic"
 }
