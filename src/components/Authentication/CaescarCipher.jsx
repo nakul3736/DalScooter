@@ -1,0 +1,329 @@
+import React, { useState, useEffect } from 'react';
+import { ArrowLeft, CheckCircle, AlertCircle, Key, RotateCcw, HelpCircle } from 'lucide-react';
+
+const CaesarCipher = ({ onSuccess, onBack, userData }) => {
+  const [challenge, setChallenge] = useState('');
+  const [shift, setShift] = useState(0);
+  const [userAnswer, setUserAnswer] = useState('');
+  const [correctAnswer, setCorrectAnswer] = useState('');
+  const [errors, setErrors] = useState({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showHint, setShowHint] = useState(false);
+  const [attempts, setAttempts] = useState(0);
+
+  const phrases = [
+    'HELLO WORLD',
+    'SECURITY CHECK',
+    'DALSCOOTER ROCKS',
+    'CRYPTO CHALLENGE',
+    'WELCOME ABOARD',
+    'AUTHENTICATION',
+    'SUCCESS UNLOCKED'
+  ];
+
+  const caesarEncode = (text, shift) => {
+    return text.split('').map(char => {
+      if (char === ' ') return ' ';
+      if (char >= 'A' && char <= 'Z') {
+        return String.fromCharCode(((char.charCodeAt(0) - 65 + shift) % 26) + 65);
+      }
+      return char;
+    }).join('');
+  };
+
+  const caesarDecode = (text, shift) => {
+    return caesarEncode(text, 26 - shift);
+  };
+
+  const generateChallenge = () => {
+    const randomPhrase = phrases[Math.floor(Math.random() * phrases.length)];
+    const randomShift = Math.floor(Math.random() * 25) + 1; // 1-25
+    const encodedPhrase = caesarEncode(randomPhrase, randomShift);
+    
+    setChallenge(encodedPhrase);
+    setShift(randomShift);
+    setCorrectAnswer(randomPhrase);
+    setUserAnswer('');
+    setErrors({});
+  };
+
+  useEffect(() => {
+    generateChallenge();
+  }, []);
+
+  const validateAnswer = () => {
+    if (!userAnswer.trim()) {
+      setErrors({ answer: 'Please enter your decoded message' });
+      return false;
+    }
+    
+    const normalizedUser = userAnswer.trim().toUpperCase();
+    const normalizedCorrect = correctAnswer.toUpperCase();
+    
+    if (normalizedUser !== normalizedCorrect) {
+      setErrors({ answer: 'Incorrect decoding. Please try again.' });
+      setAttempts(prev => prev + 1);
+      return false;
+    }
+    
+    setErrors({});
+    return true;
+  };
+
+  const handleSubmit = async () => {
+    if (!validateAnswer()) return;
+
+    setIsSubmitting(true);
+    
+    try {
+      // Simulate API call
+      await new Promise(resolve => setTimeout(resolve, 1500));
+      
+      // Success - complete MFA
+      onSuccess();
+      
+    } catch (error) {
+      setErrors({ submit: 'Verification failed. Please try again.' });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const getAlphabetDisplay = () => {
+    const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    const shiftedAlphabet = caesarEncode(alphabet, shift);
+    
+    return (
+      <div className="grid grid-cols-13 gap-1 text-xs font-mono">
+        {alphabet.split('').map((char, index) => (
+          <div key={index} className="text-center">
+            <div className="text-gray-400">{char}</div>
+            <div className="text-purple-400">↓</div>
+            <div className="text-white font-bold">{shiftedAlphabet[index]}</div>
+          </div>
+        ))}
+      </div>
+    );
+  };
+
+  return (
+    <div className="min-h-screen flex items-center justify-center px-6 py-12">
+      {/* Background Effects */}
+      <div className="absolute inset-0 overflow-hidden">
+        <div className="absolute -top-40 -right-40 w-80 h-80 bg-purple-500 rounded-full mix-blend-multiply filter blur-xl opacity-30 animate-blob"></div>
+        <div className="absolute -bottom-40 -left-40 w-80 h-80 bg-blue-500 rounded-full mix-blend-multiply filter blur-xl opacity-30 animate-blob animation-delay-2000"></div>
+      </div>
+
+      <div className="relative z-10 w-full max-w-2xl">
+        {/* Header */}
+        <div className="text-center mb-8">
+          <div className="w-16 h-16 bg-gradient-to-r from-green-500 to-teal-500 rounded-2xl flex items-center justify-center mx-auto mb-6">
+            <Key className="text-white" size={32} />
+          </div>
+          
+          <h1 className="text-3xl font-bold text-white mb-2">
+            Caesar Cipher Challenge
+          </h1>
+          <p className="text-gray-400">
+            Final step: Decode the encrypted message
+          </p>
+        </div>
+
+        {/* Challenge Card */}
+        <div className="bg-gradient-to-r from-slate-800/50 to-slate-700/50 backdrop-blur-sm rounded-2xl p-8 border border-slate-600/20">
+          <div className="text-center mb-6">
+            <div className="w-12 h-12 bg-gradient-to-r from-green-500 to-teal-500 rounded-xl flex items-center justify-center mx-auto mb-4">
+              <Key className="text-white" size={24} />
+            </div>
+            <h2 className="text-2xl font-bold text-white mb-2">
+              Decode the Message
+            </h2>
+            <p className="text-gray-400">
+              Use the Caesar cipher to decrypt the encoded text below
+            </p>
+          </div>
+
+          {/* Encoded Message */}
+          <div className="mb-6">
+            <label className="block text-sm font-medium text-gray-300 mb-3">
+              Encrypted Message:
+            </label>
+            <div className="bg-slate-900/50 rounded-xl p-6 border border-slate-600/20 text-center">
+              <p className="text-2xl font-mono font-bold text-purple-400 tracking-wider">
+                {challenge}
+              </p>
+            </div>
+          </div>
+
+          {/* Shift Information */}
+          <div className="mb-6 p-4 bg-blue-500/10 border border-blue-500/20 rounded-xl">
+            <div className="flex items-center space-x-2 mb-2">
+              <Key className="text-blue-400" size={20} />
+              <h3 className="font-semibold text-blue-400">Cipher Key</h3>
+            </div>
+            <p className="text-sm text-gray-300">
+              This message has been encoded using a Caesar cipher with a shift of{' '}
+              <span className="font-bold text-purple-400">{shift}</span> positions.
+            </p>
+          </div>
+
+          {/* Help Section */}
+          <div className="mb-6">
+            <button
+              onClick={() => setShowHint(!showHint)}
+              className="flex items-center space-x-2 text-purple-400 hover:text-purple-300 transition-colors"
+            >
+              <HelpCircle size={16} />
+              <span className="text-sm">
+                {showHint ? 'Hide' : 'Show'} decoding help
+              </span>
+            </button>
+            
+            {showHint && (
+              <div className="mt-4 p-4 bg-slate-800/30 rounded-xl border border-slate-600/20">
+                <h4 className="font-semibold text-white mb-3">How to decode:</h4>
+                <ul className="text-sm text-gray-300 space-y-2 mb-4">
+                  <li>• Each letter is shifted backward by {shift} positions in the alphabet</li>
+                  <li>• A becomes {caesarDecode('A', shift)}, B becomes {caesarDecode('B', shift)}, etc.</li>
+                  <li>• Spaces remain unchanged</li>
+                  <li>• Convert the entire message to reveal the original text</li>
+                </ul>
+                
+                <details className="mt-4">
+                  <summary className="cursor-pointer text-purple-400 hover:text-purple-300">
+                    Show alphabet mapping
+                  </summary>
+                  <div className="mt-3 p-3 bg-slate-900/50 rounded-lg overflow-x-auto">
+                    {getAlphabetDisplay()}
+                  </div>
+                </details>
+              </div>
+            )}
+          </div>
+
+          {/* Answer Input */}
+          <div className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-300 mb-2">
+                Decoded Message *
+              </label>
+              <input
+                type="text"
+                value={userAnswer}
+                onChange={(e) => {
+                  setUserAnswer(e.target.value);
+                  if (errors.answer) {
+                    setErrors({});
+                  }
+                }}
+                className={`w-full px-4 py-3 bg-slate-800/50 border rounded-xl focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all duration-300 text-white placeholder-gray-400 font-mono text-center ${
+                  errors.answer ? 'border-red-500' : 'border-slate-600'
+                }`}
+                placeholder="Enter the decoded message"
+                autoFocus
+              />
+              {errors.answer && (
+                <p className="mt-2 text-sm text-red-400 flex items-center">
+                  <AlertCircle size={16} className="mr-1" />
+                  {errors.answer}
+                </p>
+              )}
+              {attempts > 0 && (
+                <p className="mt-2 text-sm text-yellow-400">
+                  Attempts: {attempts}/3 {attempts >= 2 && '(Hint available above)'}
+                </p>
+              )}
+            </div>
+
+            {/* Submit Error */}
+            {errors.submit && (
+              <div className="bg-red-500/10 border border-red-500/20 rounded-xl p-4">
+                <p className="text-red-400 flex items-center">
+                  <AlertCircle size={16} className="mr-2" />
+                  {errors.submit}
+                </p>
+              </div>
+            )}
+
+            {/* Action Buttons */}
+            <div className="flex space-x-4">
+              <button
+                onClick={generateChallenge}
+                className="flex items-center space-x-2 px-6 py-3 border border-slate-600 rounded-xl hover:border-slate-500 transition-colors text-gray-300"
+              >
+                <RotateCcw size={20} />
+                <span>New Challenge</span>
+              </button>
+              
+              <button
+                onClick={handleSubmit}
+                disabled={isSubmitting}
+                className="flex-1 bg-gradient-to-r from-green-600 to-teal-600 py-3 rounded-xl font-semibold hover:from-green-700 hover:to-teal-700 transition-all duration-300 transform hover:scale-[1.02] disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none text-white flex items-center justify-center"
+              >
+                {isSubmitting ? (
+                  <div className="w-6 h-6 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                ) : (
+                  <>
+                    Complete Authentication
+                    <CheckCircle className="ml-2" size={20} />
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Back Button */}
+        <div className="flex justify-between items-center mt-8">
+          <button
+            onClick={onBack}
+            className="flex items-center space-x-2 text-gray-400 hover:text-gray-300 transition-colors"
+          >
+            <ArrowLeft size={20} />
+            <span>Back to Security Question</span>
+          </button>
+          
+          <div className="text-sm text-gray-400">
+            Final authentication step
+          </div>
+        </div>
+
+        {/* Caesar Cipher Info */}
+        <div className="mt-6 p-4 bg-green-500/10 border border-green-500/20 rounded-xl">
+          <div className="flex items-start space-x-3">
+            <Key className="text-green-400 mt-0.5" size={20} />
+            <div>
+              <h4 className="text-sm font-medium text-green-400 mb-1">
+                About Caesar Cipher
+              </h4>
+              <p className="text-xs text-gray-400">
+                The Caesar cipher is a substitution cipher where each letter is shifted by a fixed number of positions in the alphabet. 
+                It's named after Julius Caesar, who used it to protect his military communications.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <style jsx>{`
+        @keyframes blob {
+          0% { transform: translate(0px, 0px) scale(1); }
+          33% { transform: translate(30px, -50px) scale(1.1); }
+          66% { transform: translate(-20px, 20px) scale(0.9); }
+          100% { transform: translate(0px, 0px) scale(1); }
+        }
+        .animate-blob {
+          animation: blob 7s infinite;
+        }
+        .animation-delay-2000 {
+          animation-delay: 2s;
+        }
+        .grid-cols-13 {
+          grid-template-columns: repeat(13, minmax(0, 1fr));
+        }
+      `}</style>
+    </div>
+  );
+};
+
+export default CaesarCipher;
