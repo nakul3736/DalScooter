@@ -8,11 +8,8 @@ provider "google" {
   credentials = file("../gcp-service-account-key.json")
 }
 
-module "secrets_manager" {
-  source    = "./modules/secrets_manager"
-  secret_name = "dalscooter-gcp-credentials-${var.resource_suffix}"
-  secret_value = file("../gcp-service-account-key.json")  # Replace with your key path for initial setup
-  suffix    = var.resource_suffix
+data "aws_secretsmanager_secret" "gcp_credentials" {
+  name = var.secrets_manager_name
 }
 
 module "vpc" {
@@ -40,18 +37,32 @@ module "dialogflow" {
   webhook_url    = module.api_gateway.invoke_url
 }
 
-module "lambda_chatbot" {
-  source              = "./lambda_functions/chatbot"
+module "lambda_dialogflow_webhook" {
+  source              = "./lambda_functions/dialogflow_webhook"
   suffix              = var.resource_suffix
-  secrets_manager_arn = module.secrets_manager.secret_arn
+  secrets_manager_arn = data.aws_secretsmanager_secret.gcp_credentials.arn
   gcp_project_id      = var.gcp_project_id
+  aws_region          = var.aws_region
+  dynamodb_table_name = module.dynamodb.table_arns["bookings"]
 }
 
 module "api_gateway" {
   source     = "./modules/api_gateway"
   suffix     = var.resource_suffix
-  lambda_arn = module.lambda_chatbot.lambda_arn
+  lambda_arn = module.lambda_dialogflow_webhook.lambda_arn
   stage_name = "dev"
   aws_region = var.aws_region
-  depends_on = [module.lambda_chatbot]
+  depends_on = [module.lambda_dialogflow_webhook]
+}
+
+output "agent_id" {
+  value = module.dialogflow.agent_id
+}
+
+output "invoke_url" {
+  value = module.api_gateway.invoke_url
+}
+
+output "lambda_arn" {
+  value = module.lambda_dialogflow_webhook.lambda_arn
 }

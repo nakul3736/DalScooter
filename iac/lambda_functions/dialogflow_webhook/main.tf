@@ -1,11 +1,10 @@
-module "lambda_chatbot" {
+module "lambda_dialogflow_webhook" {
   source              = "../../modules/lambda"
-  function_name       = "DALScooterChatbotLambda"
-  handler             = "lambda_function.lambda_handler"
-  filename            = "lambda_chatbot.zip"
   suffix              = var.suffix
   secrets_manager_arn = var.secrets_manager_arn
   gcp_project_id      = var.gcp_project_id
+  aws_region          = var.aws_region
+  dynamodb_table_name = var.dynamodb_table_name
 }
 
 variable "suffix" {
@@ -23,6 +22,16 @@ variable "gcp_project_id" {
   type        = string
 }
 
+variable "aws_region" {
+  description = "AWS region"
+  type        = string
+}
+
+variable "dynamodb_table_name" {
+  description = "Name of the DynamoDB table"
+  type        = string
+}
+
 output "lambda_arn" {
-  value = module.lambda_chatbot.lambda_arn
+  value = module.lambda_dialogflow_webhook.lambda_arn
 }

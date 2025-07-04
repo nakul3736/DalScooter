@@ -1,5 +1,5 @@
 resource "google_dialogflow_agent" "agent" {
-  display_name          = "DALScooterChatbot-${var.suffix}"
+  display_name          = "DALScooterChatbot"
   default_language_code = "en-US"
   time_zone             = "America/Halifax"
   description           = "Chatbot for DALScooter project"
