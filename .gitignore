@@ -2,3 +2,4 @@
 *.tfstate
 *.tfstate.backup
 .terraform.lock.hcl
+gcp-service-account-key.json
