@@ -1,5 +1,6 @@
 provider "aws" {
   region = var.aws_region
+  profile = "default"
 }
 
 provider "google" {
@@ -25,6 +26,7 @@ module "dynamodb" {
     users    = { hash_key = "user_id", attribute_type = "S" }
     bookings = { hash_key = "booking_ref", attribute_type = "S" }
     feedback = { hash_key = "feedback_id", attribute_type = "S" }
+    dalscooter-user-security = { hash_key = "user_id", attribute_type = "S" }
   }
   suffix    = var.resource_suffix
   depends_on = [module.vpc]
@@ -55,6 +57,12 @@ module "api_gateway" {
   depends_on = [module.lambda_dialogflow_webhook]
 }
 
+module "cognito" {
+  source          = "./modules/cognito"
+  user_pool_name  = "dalscooter-user-pool-basic"
+  dalscooter_user_security_table_arn = module.dynamodb.table_arns["dalscooter-user-security"]
+}
+
 output "agent_id" {
   value = module.dialogflow.agent_id
 }
@@ -66,3 +74,4 @@ output "invoke_url" {
 output "lambda_arn" {
   value = module.lambda_dialogflow_webhook.lambda_arn
 }
+
