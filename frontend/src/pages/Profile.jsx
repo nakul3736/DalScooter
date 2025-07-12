@@ -9,12 +9,9 @@ const Profile = ({ user }) => {
     lastName: '',
     email: '',
     phone: '',
-    notifications: {
-      bookingReminders: true,
-      promotions: false,
-      maintenance: true,
-      newsletter: false
-    }
+    currentPassword: '',
+    newPassword: '',
+    confirmPassword: ''
   });
 
   useEffect(() => {
@@ -23,13 +20,10 @@ const Profile = ({ user }) => {
         firstName: user.firstName || '',
         lastName: user.lastName || '',
         email: user.email || '',
-        phone: user.phone || '',
-        notifications: {
-          bookingReminders: true,
-          promotions: false,
-          maintenance: true,
-          newsletter: false
-        }
+        phone: user.phone || '', // Optional field for legacy users
+        currentPassword: '',
+        newPassword: '',
+        confirmPassword: ''
       });
     }
   }, [user]);

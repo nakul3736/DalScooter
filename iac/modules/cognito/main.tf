@@ -63,6 +63,12 @@ resource "aws_lambda_function" "define_auth_challenge" {
   filename         = data.archive_file.define_auth_challenge_zip.output_path
   source_code_hash = data.archive_file.define_auth_challenge_zip.output_base64sha256
   role             = aws_iam_role.lambda_exec_role.arn
+
+  environment {
+    variables = {
+      USER_SECURITY_TABLE = var.dalscooter_user_security_table_arn
+    }
+  }
 }
 
 resource "aws_lambda_function" "create_auth_challenge" {
@@ -72,6 +78,11 @@ resource "aws_lambda_function" "create_auth_challenge" {
   filename         = data.archive_file.create_auth_challenge_zip.output_path
   source_code_hash = data.archive_file.create_auth_challenge_zip.output_base64sha256
   role             = aws_iam_role.lambda_exec_role.arn
+  environment {
+    variables = {
+      USER_SECURITY_TABLE = var.dalscooter_user_security_table_arn
+    }
+  }
 }
 
 resource "aws_lambda_function" "verify_auth_challenge_response" {
@@ -81,6 +92,11 @@ resource "aws_lambda_function" "verify_auth_challenge_response" {
   filename         = data.archive_file.verify_auth_challenge_response_zip.output_path
   source_code_hash = data.archive_file.verify_auth_challenge_response_zip.output_base64sha256
   role             = aws_iam_role.lambda_exec_role.arn
+  environment {
+    variables = {
+      USER_SECURITY_TABLE = var.dalscooter_user_security_table_arn
+    }
+  }
 }
 
 resource "aws_lambda_function" "post_confirmation_auth_challenge" {
@@ -90,6 +106,11 @@ resource "aws_lambda_function" "post_confirmation_auth_challenge" {
   filename         = data.archive_file.post_confirmation_auth_challenge_zip.output_path
   source_code_hash = data.archive_file.post_confirmation_auth_challenge_zip.output_base64sha256
   role             = aws_iam_role.lambda_exec_role.arn
+  environment {
+    variables = {
+      USER_SECURITY_TABLE = var.dalscooter_user_security_table_arn
+    }
+  }
 }
 
 ##############################
@@ -109,6 +130,43 @@ resource "aws_cognito_user_pool" "this" {
 
   auto_verified_attributes = ["email"]
 
+  # Custom attributes for security questions and user type
+  schema {
+    name                = "security_question"
+    attribute_data_type = "String"
+    mutable             = true
+    required            = false
+    
+    string_attribute_constraints {
+      min_length = 10
+      max_length = 500
+    }
+  }
+
+  schema {
+    name                = "security_answer"
+    attribute_data_type = "String"
+    mutable             = true
+    required            = false
+    
+    string_attribute_constraints {
+      min_length = 1
+      max_length = 100
+    }
+  }
+
+  schema {
+    name                = "user_type"
+    attribute_data_type = "String"
+    mutable             = true
+    required            = false
+    
+    string_attribute_constraints {
+      min_length = 4
+      max_length = 20
+    }
+  }
+
   lambda_config {
     define_auth_challenge          = aws_lambda_function.define_auth_challenge.arn
     create_auth_challenge          = aws_lambda_function.create_auth_challenge.arn
@@ -116,11 +174,17 @@ resource "aws_cognito_user_pool" "this" {
     post_confirmation              = aws_lambda_function.post_confirmation_auth_challenge.arn
   }
 }
+
 resource "aws_cognito_user_pool_client" "dalscooter_client" {
   name         = "dalscooter-client"
   user_pool_id = aws_cognito_user_pool.this.id
 
-  explicit_auth_flows = ["ALLOW_CUSTOM_AUTH", "ALLOW_USER_PASSWORD_AUTH"]
+  explicit_auth_flows = [
+    "ALLOW_USER_PASSWORD_AUTH",
+    "ALLOW_CUSTOM_AUTH",
+    "ALLOW_USER_SRP_AUTH",
+    "ALLOW_REFRESH_TOKEN_AUTH"
+  ]
   generate_secret     = false
 
   access_token_validity  = 60
@@ -163,7 +227,7 @@ resource "aws_lambda_permission" "allow_cognito_invoke_post_confirmation" {
   source_arn    = aws_cognito_user_pool.this.arn
 }
 resource "aws_iam_role_policy" "lambda_dynamodb_policy" {
-  name = "lambda-dynamodb-getitem-policy"
+  name = "lambda-dynamodb-full-access-policy"
   role = aws_iam_role.lambda_exec_role.id
 
   policy = jsonencode({
@@ -172,9 +236,36 @@ resource "aws_iam_role_policy" "lambda_dynamodb_policy" {
       {
         Effect = "Allow",
         Action = [
-          "dynamodb:GetItem"
+          "dynamodb:GetItem",
+          "dynamodb:PutItem",
+          "dynamodb:UpdateItem",
+          "dynamodb:DeleteItem",
+          "dynamodb:Query",
+          "dynamodb:Scan",
+          "dynamodb:BatchGetItem",
+          "dynamodb:BatchWriteItem"
         ],
         Resource = var.dalscooter_user_security_table_arn
+      }
+    ]
+  })
+}
+
+resource "aws_iam_role_policy" "lambda_cognito_policy" {
+  name = "lambda-cognito-auth-policy"
+  role = aws_iam_role.lambda_exec_role.id
+
+  policy = jsonencode({
+    Version = "2012-10-17",
+    Statement = [
+      {
+        Effect = "Allow",
+        Action = [
+          "cognito-idp:AdminInitiateAuth",
+          "cognito-idp:AdminGetUser",
+          "cognito-idp:AdminSetUserPassword"
+        ],
+        Resource = aws_cognito_user_pool.this.arn
       }
     ]
   })

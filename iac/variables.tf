@@ -33,5 +33,5 @@ variable "dynamodb_table_name" {
 variable "secrets_manager_name" {
   description = "Name of the existing Secrets Manager secret"
   type        = string
-  default     = "dalscooter-gcp-credentials-b01025608"
+  default     = "dalscooter-gcp-credentials"
 }

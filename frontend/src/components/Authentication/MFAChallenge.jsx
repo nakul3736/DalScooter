@@ -1,20 +1,47 @@
 import React, { useState, useEffect } from 'react';
 import { ArrowLeft, CheckCircle, AlertCircle, Shield, Key, Lock } from 'lucide-react';
+import { respondToSecurityChallenge } from '../../services/authService';
 import CaesarCipher from './CaescarCipher';
 
-const MFAChallenge = ({ userData, onSuccess, onBack }) => {
-  const [currentFactor, setCurrentFactor] = useState(2); // Start with 2nd factor
+const MFAChallenge = ({ authSession, userEmail, onSuccess, onBack }) => {
+  const [currentFactor, setCurrentFactor] = useState(2); // Start with 2nd factor (security question)
   const [securityAnswer, setSecurityAnswer] = useState('');
   const [errors, setErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [factorStatus, setFactorStatus] = useState({
-    1: 'completed', // First factor (password) already completed
+    1: 'completed', // Password already validated
     2: 'pending',   // Security question
     3: 'pending'    // Caesar cipher
   });
+  const [securityQuestion, setSecurityQuestion] = useState('');
+  const [challengeSession, setChallengeSession] = useState(null);
 
-  // Mock security question - in real app, this would come from backend
-  const securityQuestion = "What was the name of your first pet?";
+  useEffect(() => {
+    // Extract security question from challenge parameters
+    if (authSession?.nextStep) {
+      const nextStep = authSession.nextStep;
+            
+      // Try to get security question from different possible locations
+      let question = null;
+      
+      // Check public challenge parameters first (this is where Lambda puts the question)
+      if (nextStep.additionalInfo?.publicChallengeParameters?.question) {
+        question = nextStep.additionalInfo.publicChallengeParameters.question;
+      } else if (nextStep.additionalInfo?.question) {
+        question = nextStep.additionalInfo.question;
+      } else if (nextStep.additionalInfo?.challengeParameters?.question) {
+        question = nextStep.additionalInfo.challengeParameters.question;
+      }
+      
+      if (question) {
+        setSecurityQuestion(question);
+      } else {
+        setSecurityQuestion('Loading your security question...');
+      }
+      
+      setChallengeSession(nextStep.additionalInfo);
+    }
+  }, [authSession]);
 
   const validateSecurityAnswer = () => {
     if (!securityAnswer.trim()) {
@@ -29,34 +56,48 @@ const MFAChallenge = ({ userData, onSuccess, onBack }) => {
     if (!validateSecurityAnswer()) return;
 
     setIsSubmitting(true);
+    setErrors({});
     
     try {
-      // Simulate API call to validate security answer
-      await new Promise(resolve => setTimeout(resolve, 1500));
+      const result = await respondToSecurityChallenge(securityAnswer);
       
-      // In real app, validate against stored answer
-      // For demo, accept any non-empty answer
-      setFactorStatus(prev => ({ ...prev, 2: 'completed' }));
-      setCurrentFactor(3);
+      if (result.success) {
+        if (result.isSignedIn) {
+          // User is fully authenticated after security question
+          setFactorStatus(prev => ({ ...prev, 2: 'completed', 3: 'completed' }));
+          onSuccess(result.user);
+        } else if (result.nextStep) {
+          // Move to Caesar cipher challenge          
+          setFactorStatus(prev => ({ ...prev, 2: 'completed' }));
+          
+          // Pass the complete challenge information to Caesar cipher
+          const challengeData = result.challengeParameters || result.nextStep.additionalInfo;
+          setChallengeSession(challengeData);
+          setCurrentFactor(3);
+        }
+      }
       
     } catch (error) {
-      setErrors({ securityAnswer: 'Incorrect answer. Please try again.' });
+      console.error('Security question error:', error);
+      setErrors({ securityAnswer: error.message });
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const handleCaesarCipherSuccess = () => {
+  const handleCaesarCipherSuccess = (user) => {
     setFactorStatus(prev => ({ ...prev, 3: 'completed' }));
     
-    // All factors completed - authentication successful
-    const completeUserData = {
-      ...userData,
-      mfaCompleted: true,
-      authenticatedAt: new Date().toISOString()
-    };
-    
-    onSuccess(completeUserData);
+    // Authentication completed successfully
+    onSuccess(user);
+  };
+
+  const handleCaesarCipherBack = () => {
+    setCurrentFactor(2);
+  };
+
+  const handleFactorBack = () => {
+    onBack();
   };
 
   const getFactorIcon = (factor) => {
@@ -79,20 +120,26 @@ const MFAChallenge = ({ userData, onSuccess, onBack }) => {
 
   const getFactorColor = (factor) => {
     const status = factorStatus[factor];
+    const isActive = factor === currentFactor;
+    
     switch (status) {
       case 'completed': return 'text-green-400 border-green-400 bg-green-400/10';
-      case 'current': return 'text-purple-400 border-purple-400 bg-purple-400/10';
-      case 'pending': return 'text-gray-400 border-gray-600 bg-gray-600/10';
+      case 'pending': 
+        return isActive 
+          ? 'text-purple-400 border-purple-400 bg-purple-400/10' 
+          : 'text-gray-400 border-gray-600 bg-gray-600/10';
       default: return 'text-gray-400 border-gray-600 bg-gray-600/10';
     }
   };
 
+  // Show Caesar cipher component if we're on that step
   if (currentFactor === 3) {
     return (
       <CaesarCipher
+        challengeSession={challengeSession}
+        userEmail={userEmail}
         onSuccess={handleCaesarCipherSuccess}
-        onBack={() => setCurrentFactor(2)}
-        userData={userData}
+        onBack={handleCaesarCipherBack}
       />
     );
   }
@@ -160,77 +207,82 @@ const MFAChallenge = ({ userData, onSuccess, onBack }) => {
         </div>
 
         {/* Security Question Card */}
-        <div className="bg-gradient-to-r from-slate-800/50 to-slate-700/50 backdrop-blur-sm rounded-2xl p-8 border border-slate-600/20">
-          <div className="text-center mb-6">
-            <div className="w-12 h-12 bg-gradient-to-r from-blue-500 to-cyan-500 rounded-xl flex items-center justify-center mx-auto mb-4">
-              <Shield className="text-white" size={24} />
-            </div>
-            <h2 className="text-2xl font-bold text-white mb-2">
-              Security Question
-            </h2>
-            <p className="text-gray-400">
-              Please answer your security question to continue
-            </p>
-          </div>
-
-          <div className="space-y-6">
-            <div>
-              <label className="block text-sm font-medium text-gray-300 mb-3">
-                Security Question:
-              </label>
-              <div className="bg-slate-800/30 rounded-xl p-4 border border-slate-600/20">
-                <p className="text-white font-medium">{securityQuestion}</p>
+        {currentFactor === 2 && (
+          <div className="bg-gradient-to-r from-slate-800/50 to-slate-700/50 backdrop-blur-sm rounded-2xl p-8 border border-slate-600/20">
+            <div className="text-center mb-6">
+              <div className="w-12 h-12 bg-gradient-to-r from-blue-500 to-cyan-500 rounded-xl flex items-center justify-center mx-auto mb-4">
+                <Shield className="text-white" size={24} />
               </div>
+              <h2 className="text-2xl font-bold text-white mb-2">
+                Security Question
+              </h2>
+              <p className="text-gray-400">
+                Please answer your security question to continue
+              </p>
             </div>
 
-            <div>
-              <label className="block text-sm font-medium text-gray-300 mb-2">
-                Your Answer *
-              </label>
-              <input
-                type="text"
-                value={securityAnswer}
-                onChange={(e) => {
-                  setSecurityAnswer(e.target.value);
-                  if (errors.securityAnswer) {
-                    setErrors({});
-                  }
-                }}
-                className={`w-full px-4 py-3 bg-slate-800/50 border rounded-xl focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all duration-300 text-white placeholder-gray-400 ${
-                  errors.securityAnswer ? 'border-red-500' : 'border-slate-600'
-                }`}
-                placeholder="Enter your answer"
-                autoFocus
-              />
-              {errors.securityAnswer && (
-                <p className="mt-2 text-sm text-red-400 flex items-center">
-                  <AlertCircle size={16} className="mr-1" />
-                  {errors.securityAnswer}
-                </p>
-              )}
-            </div>
+            <div className="space-y-6">
+              <div>
+                <label className="block text-sm font-medium text-gray-300 mb-3">
+                  Security Question:
+                </label>
+                <div className="bg-slate-800/30 rounded-xl p-4 border border-slate-600/20">
+                  <p className="text-white font-medium">
+                    {securityQuestion || 'Loading your security question...'}
+                  </p>
+                </div>
+              </div>
 
-            <button
-              onClick={handleSecurityQuestionSubmit}
-              disabled={isSubmitting}
-              className="w-full bg-gradient-to-r from-purple-600 to-pink-600 py-3 rounded-xl font-semibold hover:from-purple-700 hover:to-pink-700 transition-all duration-300 transform hover:scale-[1.02] disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none text-white flex items-center justify-center"
-            >
-              {isSubmitting ? (
-                <div className="w-6 h-6 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-              ) : (
-                <>
-                  Verify Answer
-                  <CheckCircle className="ml-2" size={20} />
-                </>
-              )}
-            </button>
+              <div>
+                <label className="block text-sm font-medium text-gray-300 mb-2">
+                  Your Answer *
+                </label>
+                <input
+                  type="text"
+                  value={securityAnswer}
+                  onChange={(e) => {
+                    setSecurityAnswer(e.target.value);
+                    if (errors.securityAnswer) {
+                      setErrors({});
+                    }
+                  }}
+                  className={`w-full px-4 py-3 bg-slate-800/50 border rounded-xl focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all duration-300 text-white placeholder-gray-400 ${
+                    errors.securityAnswer ? 'border-red-500' : 'border-slate-600'
+                  }`}
+                  placeholder="Enter your answer"
+                  autoFocus
+                  disabled={!securityQuestion}
+                />
+                {errors.securityAnswer && (
+                  <p className="mt-2 text-sm text-red-400 flex items-center">
+                    <AlertCircle size={16} className="mr-1" />
+                    {errors.securityAnswer}
+                  </p>
+                )}
+              </div>
+
+              <button
+                onClick={handleSecurityQuestionSubmit}
+                disabled={isSubmitting || !securityQuestion || !securityAnswer.trim()}
+                className="w-full bg-gradient-to-r from-purple-600 to-pink-600 py-3 rounded-xl font-semibold hover:from-purple-700 hover:to-pink-700 transition-all duration-300 transform hover:scale-[1.02] disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none text-white flex items-center justify-center"
+              >
+                {isSubmitting ? (
+                  <div className="w-6 h-6 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                ) : (
+                  <>
+                    Verify Answer
+                    <CheckCircle className="ml-2" size={20} />
+                  </>
+                )}
+              </button>
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Back Button */}
         <div className="flex justify-between items-center mt-8">
           <button
-            onClick={onBack}
+            onClick={handleFactorBack}
             className="flex items-center space-x-2 text-gray-400 hover:text-gray-300 transition-colors"
           >
             <ArrowLeft size={20} />
@@ -238,7 +290,7 @@ const MFAChallenge = ({ userData, onSuccess, onBack }) => {
           </button>
           
           <div className="text-sm text-gray-400">
-            Secure authentication in progress
+            {userEmail}
           </div>
         </div>
 
@@ -248,31 +300,15 @@ const MFAChallenge = ({ userData, onSuccess, onBack }) => {
             <Shield className="text-blue-400 mt-0.5" size={20} />
             <div>
               <h4 className="text-sm font-medium text-blue-400 mb-1">
-                Enhanced Security Protocol
+                Enhanced Security
               </h4>
               <p className="text-xs text-gray-400">
-                DALScooter uses multi-factor authentication to protect your account. 
-                This includes password verification, security questions, and cryptographic challenges.
+                This multi-factor authentication ensures that only you can access your account, even if someone knows your password.
               </p>
             </div>
           </div>
         </div>
       </div>
-
-      <style jsx>{`
-        @keyframes blob {
-          0% { transform: translate(0px, 0px) scale(1); }
-          33% { transform: translate(30px, -50px) scale(1.1); }
-          66% { transform: translate(-20px, 20px) scale(0.9); }
-          100% { transform: translate(0px, 0px) scale(1); }
-        }
-        .animate-blob {
-          animation: blob 7s infinite;
-        }
-        .animation-delay-2000 {
-          animation-delay: 2s;
-        }
-      `}</style>
     </div>
   );
 };
