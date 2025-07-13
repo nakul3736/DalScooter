@@ -7,6 +7,7 @@ import ScooterCatalog from './pages/ScooterCatalog';
 import Profile from './pages/Profile';
 import Login from './components/Authentication/Login';
 import Register from './components/Authentication/Register';
+import EmailVerification from './components/Authentication/EmailVerification';
 import GuestDashboard from './components/Dashboard/GuestDashboard';
 import CustomerDashboard from './components/Dashboard/CustomerDashboard';
 import FranchiseDashboard from './components/Dashboard/FranchiseDashboard';
@@ -14,6 +15,7 @@ import ForgotPassword from './components/Authentication/ForgotPassword';
 import ResetPassword from './components/Authentication/ResetPassword';
 import ChatWidget from './components/Chatbot/ChatWidget';
 import Contact from './pages/Contact';
+import { getCurrentAuthenticatedUser, logoutUser, getStoredUserData, clearStoredUserData } from './services/authService';
 import './App.css'
 
 function App() {
@@ -21,26 +23,74 @@ function App() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Check for existing session
-    const token = localStorage.getItem('dalscooter_token');
-    const userData = localStorage.getItem('dalscooter_user');
-    
-    if (token && userData) {
-      setUser(JSON.parse(userData));
-    }
-    setLoading(false);
+    checkAuthState();
   }, []);
+
+  const checkAuthState = async () => {
+    try {
+      // First check if there's stored user data
+      const storedUser = getStoredUserData();
+      
+      if (storedUser) {
+        // Verify the user is still authenticated with Amplify
+        const authResult = await getCurrentAuthenticatedUser();
+        
+        if (authResult.isAuthenticated) {
+          // Update user data with latest info from Amplify if available
+          const updatedUser = {
+            ...storedUser,
+            ...authResult.user?.attributes && {
+              email: authResult.user.attributes.email,
+              firstName: authResult.user.attributes.given_name || storedUser.firstName,
+              lastName: authResult.user.attributes.family_name || storedUser.lastName,
+              userType: authResult.user.attributes['custom:user_type'] || storedUser.userType || 'customer'
+            }
+          };
+          setUser(updatedUser);
+        } else {
+          // Clear invalid session
+          clearStoredUserData();
+        }
+      }
+    } catch (error) {
+      console.log('No authenticated user found:', error);
+      // Clear any invalid stored data
+      clearStoredUserData();
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleLogin = (userData) => {
     setUser(userData);
-    localStorage.setItem('dalscooter_token', userData.token);
-    localStorage.setItem('dalscooter_user', JSON.stringify(userData));
   };
 
-  const handleLogout = () => {
-    setUser(null);
-    localStorage.removeItem('dalscooter_token');
-    localStorage.removeItem('dalscooter_user');
+  const handleLogout = async () => {
+    try {
+      await logoutUser();
+      setUser(null);
+    } catch (error) {
+      console.error('Logout error:', error);
+      // Clear user state even if logout fails
+      setUser(null);
+      clearStoredUserData();
+    }
+  };
+
+  const getUserType = (user) => {
+    // Determine user type based on stored userType or email
+    if (!user) return 'guest';
+    
+    if (user.userType) {
+      return user.userType;
+    }
+    
+    // Fallback logic - default to customer for authenticated users
+    if (user.email && user.isAuthenticated) {
+      return 'customer';
+    }
+    
+    return 'guest';
   };
 
   if (loading) {
@@ -54,6 +104,8 @@ function App() {
     );
   }
 
+  const userType = getUserType(user);
+
   return (
     <Router>
       <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900">
@@ -65,16 +117,17 @@ function App() {
             <Route path="/catalog" element={<ScooterCatalog />} />
             <Route path="/profile" element={<Profile user={user} />} />
             <Route path="/login" element={<Login onLogin={handleLogin} />} />
+            <Route path="/register" element={<Register />} />
+            <Route path="/verify-email" element={<EmailVerification />} />
             <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route path="/reset-password" element={<ResetPassword />} />
             <Route path="/contact" element={<Contact />} />
-            <Route path="/register" element={<Register />} />
             
             <Route 
               path="/dashboard" 
               element={
-                user?.userType === 'franchise' ? <FranchiseDashboard user={user} /> :
-                user?.userType === 'customer' ? <CustomerDashboard user={user} /> :
+                userType === 'franchise' ? <FranchiseDashboard user={user} /> :
+                userType === 'customer' ? <CustomerDashboard user={user} /> :
                 <GuestDashboard />
               } 
             />

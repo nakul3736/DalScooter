@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { Eye, EyeOff, Mail, Lock, AlertCircle, CheckCircle, ArrowRight } from 'lucide-react';
+import { authenticateUser, getCurrentAuthenticatedUser, storeUserData } from '../../services/authService';
 import MFAChallenge from './MFAChallenge';
 
 const Login = ({ onLogin }) => {
@@ -9,11 +10,22 @@ const Login = ({ onLogin }) => {
     password: ''
   });
   const [showPassword, setShowPassword] = useState(false);
-  const [currentStep, setCurrentStep] = useState(1); // 1: Basic Login, 2: MFA
+  const [currentStep, setCurrentStep] = useState(1); // 1: Basic Login, 2: MFA Flow
   const [errors, setErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [tempUserData, setTempUserData] = useState(null);
+  const [authSession, setAuthSession] = useState(null);
   const navigate = useNavigate();
+  const location = useLocation();
+
+  // Check for success message from email verification
+  const successMessage = location.state?.message;
+  const prefilledEmail = location.state?.email;
+
+  React.useEffect(() => {
+    if (prefilledEmail) {
+      setFormData(prev => ({ ...prev, email: prefilledEmail }));
+    }
+  }, [prefilledEmail]);
 
   const validateEmail = (email) => {
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
@@ -54,55 +66,80 @@ const Login = ({ onLogin }) => {
     if (!validateForm()) return;
 
     setIsSubmitting(true);
+    setErrors({});
     
     try {
-      // Simulate API call to AWS Cognito
-      await new Promise(resolve => setTimeout(resolve, 1500));
       
-      // Mock user data - replace with actual AWS Cognito response
-      const userData = {
-        id: '123',
-        email: formData.email,
-        firstName: 'John',
-        lastName: 'Doe',
-        userType: formData.email.includes('franchise') ? 'franchise' : 'customer',
-        requiresMFA: true
-      };
+      const result = await authenticateUser(formData.email, formData.password);
       
-      setTempUserData(userData);
-      setCurrentStep(2); // Move to MFA step
+      if (result.success) {
+        if (result.isSignedIn) {
+          // User is fully authenticated (shouldn't happen with custom auth)
+          await handleLoginSuccess(result.user);
+        } else if (result.nextStep) {
+          // Move to MFA challenges
+          setAuthSession(result);
+          setCurrentStep(2);
+        }
+      }
       
     } catch (error) {
       console.error('Login error:', error);
-      setErrors({ submit: 'Invalid email or password' });
+      setErrors({ submit: error.message });
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const handleMFASuccess = (userData) => {
-    // Complete login process
-    const completeUserData = {
-      ...tempUserData,
-      ...userData,
-      token: 'mock_jwt_token_' + Date.now(),
-      isAuthenticated: true
-    };
-    
-    onLogin(completeUserData);
-    navigate('/dashboard');
+  const handleLoginSuccess = async (userData = null) => {
+    try {
+      // Get current user data if not provided
+      if (!userData) {
+        const currentUser = await getCurrentAuthenticatedUser();
+        userData = currentUser.user;
+      }
+
+      // Prepare user data for the app
+      const completeUserData = {
+        id: userData.userId,
+        email: userData.attributes?.email || formData.email,
+        firstName: userData.attributes?.given_name || '',
+        lastName: userData.attributes?.family_name || '',
+        userType: userData.attributes?.['custom:user_type'] || 'customer',
+        isAuthenticated: true,
+        mfaCompleted: true,
+        authenticatedAt: new Date().toISOString()
+      };
+
+      // Store user data
+      storeUserData(completeUserData);
+
+      // Call parent login handler if provided
+      if (onLogin) {
+        onLogin(completeUserData);
+      }
+
+      // Navigate to dashboard
+      navigate('/dashboard');
+      
+    } catch (error) {
+      console.error('Login success handling error:', error);
+      setErrors({ submit: 'Authentication completed but failed to load user data.' });
+    }
   };
 
   const handleMFABack = () => {
     setCurrentStep(1);
-    setTempUserData(null);
+    setAuthSession(null);
   };
 
-  if (currentStep === 2) {
+  // If we're in MFA step, show the MFA component
+  if (currentStep === 2 && authSession) {
     return (
       <MFAChallenge
-        userData={tempUserData}
-        onSuccess={handleMFASuccess}
+        authSession={authSession}
+        userEmail={formData.email}
+        onSuccess={handleLoginSuccess}
         onBack={handleMFABack}
       />
     );
@@ -135,6 +172,16 @@ const Login = ({ onLogin }) => {
             Sign in to your account to continue your journey
           </p>
         </div>
+
+        {/* Success Message */}
+        {successMessage && (
+          <div className="mb-6 bg-green-500/10 border border-green-500/20 rounded-xl p-4">
+            <p className="text-green-400 flex items-center">
+              <CheckCircle size={16} className="mr-2" />
+              {successMessage}
+            </p>
+          </div>
+        )}
 
         {/* Login Card */}
         <div className="bg-gradient-to-r from-slate-800/50 to-slate-700/50 backdrop-blur-sm rounded-2xl p-8 border border-slate-600/20">
@@ -200,7 +247,7 @@ const Login = ({ onLogin }) => {
               )}
             </div>
 
-            {/* Remember Me & Forgot Password */}
+            {/* Remember Me & Forgot Password
             <div className="flex items-center justify-between">
               <label className="flex items-center">
                 <input
@@ -215,7 +262,7 @@ const Login = ({ onLogin }) => {
               >
                 Forgot password?
               </Link>
-            </div>
+            </div> */}
 
             {/* Submit Error */}
             {errors.submit && (
@@ -242,42 +289,23 @@ const Login = ({ onLogin }) => {
                 </>
               )}
             </button>
-
-            {/* Demo Accounts */}
-            <div className="mt-6 p-4 bg-slate-800/30 rounded-xl border border-slate-600/20">
-              <h4 className="text-sm font-medium text-gray-300 mb-3">Demo Accounts:</h4>
-              <div className="space-y-2 text-xs">
-                <div className="flex justify-between">
-                  <span className="text-gray-400">Customer:</span>
-                  <span className="text-purple-400">customer@dalscooter.com</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-400">Franchise:</span>
-                  <span className="text-green-400">franchise@dalscooter.com</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-400">Password:</span>
-                  <span className="text-gray-300">Demo123!</span>
-                </div>
-              </div>
-            </div>
           </form>
         </div>
 
-        {/* Sign Up Link */}
+        {/* Register Link */}
         <div className="text-center mt-8">
           <p className="text-gray-400">
             Don't have an account?{' '}
             <Link
               to="/register"
-              className="text-purple-400 hover:text-purple-300 font-medium transition-colors"
+              className="text-purple-400 hover:text-purple-300 transition-colors font-semibold"
             >
-              Sign up for free
+              Create one here
             </Link>
           </p>
         </div>
 
-        {/* Multi-Factor Authentication Info */}
+        {/* MFA Info */}
         <div className="mt-6 p-4 bg-blue-500/10 border border-blue-500/20 rounded-xl">
           <div className="flex items-start space-x-3">
             <CheckCircle className="text-blue-400 mt-0.5" size={20} />
@@ -286,27 +314,12 @@ const Login = ({ onLogin }) => {
                 Enhanced Security
               </h4>
               <p className="text-xs text-gray-400">
-                This account uses multi-factor authentication including security questions and Caesar cipher challenges for maximum protection.
+                This account uses multi-factor authentication including security questions and Caesar cipher challenges for your protection.
               </p>
             </div>
           </div>
         </div>
       </div>
-
-      <style jsx>{`
-        @keyframes blob {
-          0% { transform: translate(0px, 0px) scale(1); }
-          33% { transform: translate(30px, -50px) scale(1.1); }
-          66% { transform: translate(-20px, 20px) scale(0.9); }
-          100% { transform: translate(0px, 0px) scale(1); }
-        }
-        .animate-blob {
-          animation: blob 7s infinite;
-        }
-        .animation-delay-2000 {
-          animation-delay: 2s;
-        }
-      `}</style>
     </div>
   );
 };
