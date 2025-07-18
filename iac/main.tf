@@ -24,7 +24,8 @@ module "dynamodb" {
   source    = "./modules/dynamodb"
   tables = {
     users    = { hash_key = "user_id", attribute_type = "S" }
-    bookings = { hash_key = "booking_ref", attribute_type = "S" }
+    bikes    = { hash_key = "bikeId", attribute_type = "S" }
+    bookings = { hash_key = "bookingId", attribute_type = "S" }
     feedback = { hash_key = "feedback_id", attribute_type = "S" }
     dalscooter-user-security = { hash_key = "user_id", attribute_type = "S" }
   }
@@ -48,13 +49,82 @@ module "lambda_dialogflow_webhook" {
   dynamodb_table_name = module.dynamodb.table_arns["bookings"]
 }
 
+module "lambda_create_bike" {
+  source              = "./lambda_functions/create_bike"
+  suffix              = var.resource_suffix
+  bikes_table_name    = module.dynamodb.table_names["bikes"]
+  bookings_table_name = module.dynamodb.table_names["bookings"]
+  bikes_table_arn     = module.dynamodb.table_arns["bikes"]
+  bookings_table_arn  = module.dynamodb.table_arns["bookings"]
+}
+
+module "lambda_edit_bike" {
+  source              = "./lambda_functions/edit_bike"
+  suffix              = var.resource_suffix
+  bikes_table_name    = module.dynamodb.table_names["bikes"]
+  bookings_table_name = module.dynamodb.table_names["bookings"]
+  bikes_table_arn     = module.dynamodb.table_arns["bikes"]
+  bookings_table_arn  = module.dynamodb.table_arns["bookings"]
+}
+
+module "lambda_get_bikes" {
+  source              = "./lambda_functions/get_bikes"
+  suffix              = var.resource_suffix
+  bikes_table_name    = module.dynamodb.table_names["bikes"]
+  bookings_table_name = module.dynamodb.table_names["bookings"]
+  bikes_table_arn     = module.dynamodb.table_arns["bikes"]
+  bookings_table_arn  = module.dynamodb.table_arns["bookings"]
+}
+
+module "lambda_delete_bike" {
+  source              = "./lambda_functions/delete_bike"
+  suffix              = var.resource_suffix
+  bikes_table_name    = module.dynamodb.table_names["bikes"]
+  bookings_table_name = module.dynamodb.table_names["bookings"]
+  bikes_table_arn     = module.dynamodb.table_arns["bikes"]
+  bookings_table_arn  = module.dynamodb.table_arns["bookings"]
+}
+
+module "lambda_book_bike" {
+  source              = "./lambda_functions/book_bike"
+  suffix              = var.resource_suffix
+  bikes_table_name    = module.dynamodb.table_names["bikes"]
+  bookings_table_name = module.dynamodb.table_names["bookings"]
+  bikes_table_arn     = module.dynamodb.table_arns["bikes"]
+  bookings_table_arn  = module.dynamodb.table_arns["bookings"]
+}
+
+module "lambda_cancel_booking" {
+  source              = "./lambda_functions/cancel_booking"
+  suffix              = var.resource_suffix
+  bikes_table_name    = module.dynamodb.table_names["bikes"]
+  bookings_table_name = module.dynamodb.table_names["bookings"]
+  bikes_table_arn     = module.dynamodb.table_arns["bikes"]
+  bookings_table_arn  = module.dynamodb.table_arns["bookings"]
+}
+
 module "api_gateway" {
   source     = "./modules/api_gateway"
   suffix     = var.resource_suffix
-  lambda_arn = module.lambda_dialogflow_webhook.lambda_arn
+  lambda_arns = {
+    create_bike = module.lambda_create_bike.lambda_arn
+    edit_bike = module.lambda_edit_bike.lambda_arn
+    get_bikes = module.lambda_get_bikes.lambda_arn
+    delete_bike = module.lambda_delete_bike.lambda_arn
+    book_bike = module.lambda_book_bike.lambda_arn
+    cancel_booking = module.lambda_cancel_booking.lambda_arn
+    dialogflow_webhook = module.lambda_dialogflow_webhook.lambda_arn
+  }
   stage_name = "dev"
   aws_region = var.aws_region
-  depends_on = [module.lambda_dialogflow_webhook]
+  depends_on = [
+    module.lambda_create_bike,
+    module.lambda_edit_bike,
+    module.lambda_get_bikes,
+    module.lambda_delete_bike,
+    module.lambda_book_bike,
+    module.lambda_cancel_booking
+  ]
 }
 
 module "cognito" {
@@ -71,7 +141,14 @@ output "invoke_url" {
   value = module.api_gateway.invoke_url
 }
 
-output "lambda_arn" {
-  value = module.lambda_dialogflow_webhook.lambda_arn
+output "lambda_functions" {
+  value = {
+    create_bike = module.lambda_create_bike.lambda_arn
+    edit_bike = module.lambda_edit_bike.lambda_arn
+    get_bikes = module.lambda_get_bikes.lambda_arn
+    delete_bike = module.lambda_delete_bike.lambda_arn
+    book_bike = module.lambda_book_bike.lambda_arn
+    cancel_booking = module.lambda_cancel_booking.lambda_arn
+  }
 }
 

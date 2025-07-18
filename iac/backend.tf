@@ -1,6 +1,6 @@
 terraform {
   backend "s3" {
-    bucket         = "dalscooter-terraform-state-b01025608"  # Replace with your pre-created bucket name
+    bucket         = "dalscooter-terraform-state-b01023699"  # Replace with your pre-created bucket name
     key            = "dev/terraform.tfstate"
     region         = "us-east-1"
     encrypt        = true
