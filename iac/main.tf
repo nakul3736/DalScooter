@@ -123,7 +123,8 @@ module "api_gateway" {
     module.lambda_get_bikes,
     module.lambda_delete_bike,
     module.lambda_book_bike,
-    module.lambda_cancel_booking
+    module.lambda_cancel_booking,
+    module.lambda_dialogflow_webhook
   ]
 }
 
@@ -149,6 +150,7 @@ output "lambda_functions" {
     delete_bike = module.lambda_delete_bike.lambda_arn
     book_bike = module.lambda_book_bike.lambda_arn
     cancel_booking = module.lambda_cancel_booking.lambda_arn
+    lambda_dialogflow_webhook = module.lambda_dialogflow_webhook.lambda_arn
   }
 }
 
