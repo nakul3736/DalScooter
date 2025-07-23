@@ -8,41 +8,295 @@ table = dynamodb.Table(os.environ['BOOKING_TABLE'])
 sns = boto3.client('sns')
 
 def lambda_handler(event, context):
-    intent = event['queryResult']['intent']['displayName']
-    parameters = event['queryResult']['parameters']
-
-    if intent == 'GetBikeAccessCodeIntent':
-        booking_ref = parameters.get('booking_ref')
-        response = table.get_item(Key={'booking_ref': booking_ref})
-        item = response.get('Item')
-        if item:
-            return {
-                'fulfillmentText': f'Your bike access code is {item["access_code"]}, valid for {item["duration"]} hours.'
+    """
+    DialogFlow CX Webhook Lambda
+    Handles ONLY DialogFlow CX webhook requests
+    """
+    
+    print("DialogFlow CX webhook request:", json.dumps(event, indent=2))
+    
+    # Handle both API Gateway and direct invocation formats
+    if 'body' in event:
+        # API Gateway format
+        body = json.loads(event.get('body', '{}'))
+        print("API Gateway format detected")
+    else:
+        # Direct invocation format
+        body = event
+        print("Direct invocation format detected")
+    
+    # Store current text globally for parameter extraction
+    global current_text
+    current_text = body.get('text', '')
+    
+    # Handle DialogFlow CX format only
+    if body.get('intentInfo'):
+        # DialogFlow CX format
+        intent_name = body['intentInfo']['displayName']
+        
+        # Extract parameters from DialogFlow CX request
+        parameters = {}
+        
+        # Try sessionInfo.parameters first
+        if 'sessionInfo' in body and 'parameters' in body['sessionInfo']:
+            parameters.update(body['sessionInfo']['parameters'])
+        
+        # Try intentInfo.parameters if available
+        if 'parameters' in body.get('intentInfo', {}):
+            parameters.update(body['intentInfo']['parameters'])
+        
+        # Try pageInfo.formInfo.parameterInfo if available
+        if 'pageInfo' in body and 'formInfo' in body['pageInfo']:
+            form_info = body['pageInfo']['formInfo']
+            if 'parameterInfo' in form_info:
+                for param_info in form_info['parameterInfo']:
+                    if 'displayName' in param_info and 'value' in param_info:
+                        parameters[param_info['displayName']] = param_info['value']
+        
+        tag = body.get('fulfillmentInfo', {}).get('tag', '')
+        
+        print(f"DialogFlow CX - Intent: {intent_name}, Parameters: {parameters}, Tag: {tag}, Text: {current_text}")
+        
+        # Extract parameters with fallback
+        booking_ref = parameters.get('booking_ref', parameters.get('booking-ref', ''))
+        concern = parameters.get('concern', '')
+        page = parameters.get('page', '')
+        
+        # Create response for CX
+        response = handle_intent(intent_name, booking_ref, concern, page)
+        
+        # DialogFlow CX response format with session info
+        cx_response = {
+            'fulfillmentResponse': {
+                'messages': [
+                    {
+                        'text': {
+                            'text': [response['fulfillmentText']]
+                        }
+                    }
+                ]
+            },
+            'sessionInfo': {
+                'parameters': parameters
             }
-        return {'fulfillmentText': 'Booking not found.'}
-
-    elif intent == 'FranchiseBikeDetailsIntent':
-        booking_ref = parameters.get('booking_ref')
-        response = table.get_item(Key={'booking_ref': booking_ref})
-        item = response.get('Item')
-        if item:
+        }
+        
+        print("Returning CX response:", json.dumps(cx_response, indent=2))
+        
+        # Return proper API Gateway format if needed
+        if 'body' in event:
             return {
-                'fulfillmentText': f'Bike number {item["bike_number"]}, duration {item["duration"]} hours.'
+                'statusCode': 200,
+                'headers': {
+                    'Content-Type': 'application/json',
+                    'Access-Control-Allow-Origin': '*',
+                    'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token,X-Amz-User-Agent',
+                    'Access-Control-Allow-Methods': 'POST,OPTIONS'
+                },
+                'body': json.dumps(cx_response)
             }
-        return {'fulfillmentText': 'Booking not found.'}
+        else:
+            return cx_response
+        
+    else:
+        # DialogFlow ES format (backward compatibility)
+        intent_name = body['queryResult']['intent']['displayName']
+        parameters = body['queryResult']['parameters']
+        
+        print(f"DialogFlow ES - Intent: {intent_name}, Parameters: {parameters}")
+        
+        booking_ref = parameters.get('booking_ref', '')
+        concern = parameters.get('concern', '')
+        page = parameters.get('page', '')
+        
+        # Create response for ES
+        response = handle_intent(intent_name, booking_ref, concern, page)
+        
+        print("Returning ES response:", json.dumps(response, indent=2))
+        
+        # Return proper API Gateway format if needed
+        if 'body' in event:
+            return {
+                'statusCode': 200,
+                'headers': {
+                    'Content-Type': 'application/json',
+                    'Access-Control-Allow-Origin': '*',
+                    'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token,X-Amz-User-Agent',
+                    'Access-Control-Allow-Methods': 'POST,OPTIONS'
+                },
+                'body': json.dumps(response)
+            }
+        else:
+            return response
 
-    elif intent == 'CustomerSupportIntent':
-        concern = parameters.get('concern')
-        topic_arn = 'arn:aws:sns:us-east-1:123456789012:FranchiseSupportTopic'  # Replace with your SNS topic ARN
-        message = f'Customer concern: {concern}'
-        sns.publish(TopicArn=topic_arn, Message=message)
+def handle_intent(intent_name, booking_ref, concern, page):
+    """Handle intent logic for DialogFlow CX webhook"""
+    
+    print(f"Handling intent: {intent_name} with booking_ref={booking_ref}, concern={concern}, page={page}")
+    
+    if intent_name == 'GetBikeAccessCodeIntent':
+        # Extract booking reference from the text if not in parameters
+        if not booking_ref:
+            # Try to extract from text using regex
+            import re
+            text = globals().get('current_text', '')
+            match = re.search(r'([A-Z]{3}[0-9]{3})', text)
+            if match:
+                booking_ref = match.group(1)
+        
+        if not booking_ref:
+            return {'fulfillmentText': 'Please provide your booking reference code (format: ABC123) to get your bike access code. You can find this in your booking confirmation email.'}
+        
+        try:
+            # Try different table key formats
+            response = None
+            
+            # Try with booking_ref as key
+            try:
+                response = table.get_item(Key={'booking_ref': booking_ref})
+            except:
+                # Try with bookingId as key
+                try:
+                    response = table.get_item(Key={'bookingId': booking_ref})
+                except:
+                    pass
+            
+            if response and 'Item' in response:
+                item = response['Item']
+                access_code = item.get('access_code', item.get('accessCode', 'N/A'))
+                duration = item.get('duration', item.get('bookingDuration', 'N/A'))
+                
+                return {
+                    'fulfillmentText': f'🔐 Your bike access code for booking {booking_ref} is: **{access_code}**\n\n⏰ Valid for: {duration} hours\n\nTo unlock your bike, enter this code on the bike\'s keypad. Have a great ride! 🚲'
+                }
+            else:
+                return {'fulfillmentText': f'❌ Sorry, I couldn\'t find a booking with reference {booking_ref}. Please double-check your booking reference or contact support if you need assistance.'}
+        except Exception as e:
+            print(f"Error retrieving booking: {e}")
+            return {'fulfillmentText': '⚠️ I\'m having trouble accessing your booking information right now. Please try again in a moment or contact our support team for immediate assistance.'}
+
+    elif intent_name == 'FranchiseBikeDetailsIntent':
+        # Extract booking reference from the text if not in parameters
+        if not booking_ref:
+            import re
+            text = globals().get('current_text', '')
+            match = re.search(r'([A-Z]{3}[0-9]{3})', text)
+            if match:
+                booking_ref = match.group(1)
+        
+        if not booking_ref:
+            return {'fulfillmentText': 'Please provide the booking reference code (format: ABC123) to get bike operational details.'}
+        
+        try:
+            # Try different table key formats
+            response = None
+            
+            # Try with booking_ref as key
+            try:
+                response = table.get_item(Key={'booking_ref': booking_ref})
+            except:
+                # Try with bookingId as key
+                try:
+                    response = table.get_item(Key={'bookingId': booking_ref})
+                except:
+                    pass
+            
+            if response and 'Item' in response:
+                item = response['Item']
+                bike_number = item.get('bike_number', item.get('bikeId', 'N/A'))
+                duration = item.get('duration', item.get('bookingDuration', 'N/A'))
+                start_time = item.get('start_time', item.get('startTime', 'N/A'))
+                customer_id = item.get('user_id', item.get('userId', 'N/A'))
+                
+                return {
+                    'fulfillmentText': f'🏢 **Booking Details for {booking_ref}:**\n\n🚲 Bike Number: {bike_number}\n⏰ Duration: {duration} hours\n📅 Start Time: {start_time}\n👤 Customer ID: {customer_id}\n\nAll operational details retrieved successfully.'
+                }
+            else:
+                return {'fulfillmentText': f'❌ No booking found with reference {booking_ref}. Please verify the booking reference or check if the booking has been cancelled.'}
+        except Exception as e:
+            print(f"Error retrieving booking: {e}")
+            return {'fulfillmentText': '⚠️ I\'m having trouble accessing the booking information right now. Please try again in a moment or contact the system administrator.'}
+
+    elif intent_name == 'CustomerSupportIntent':
+        # Extract concern from text if not in parameters
+        if not concern:
+            text = globals().get('current_text', '').lower()
+            if 'bike' in text:
+                concern = 'bike_issue'
+            elif 'payment' in text:
+                concern = 'payment_issue'
+            elif 'booking' in text:
+                concern = 'booking_issue'
+            else:
+                concern = 'general_help'
+        
+        if not concern:
+            return {'fulfillmentText': 'Please let me know what you need help with, and I\'ll connect you with our support team right away.'}
+        
+        try:
+            # Send notification to franchise support
+            topic_arn = f'arn:aws:sns:{os.environ.get("AWS_REGION", "us-east-1")}:{os.environ.get("AWS_ACCOUNT_ID", "123456789012")}:FranchiseSupportTopic'
+            
+            # Create detailed message
+            message = f'Customer Support Request:\n\nConcern: {concern}\nMessage: {current_text}\n\nTimestamp: {context.aws_request_id}'
+            
+            sns.publish(
+                TopicArn=topic_arn,
+                Message=message,
+                Subject=f'DALScooter Support: {concern.replace("_", " ").title()}'
+            )
+            
+            concern_responses = {
+                'bike_issue': '🚲 I\'ve forwarded your bike-related concern to our technical support team. They\'ll contact you shortly to resolve any mechanical or operational issues.',
+                'payment_issue': '💳 I\'ve escalated your payment concern to our billing department. They\'ll review your account and contact you within 24 hours.',
+                'booking_issue': '📅 I\'ve sent your booking concern to our operations team. They\'ll investigate and get back to you with a resolution soon.',
+                'general_help': '💬 I\'ve connected you with our general support team. They\'ll reach out to assist you with your inquiry.'
+            }
+            
+            response_text = concern_responses.get(concern, 'I\'ve forwarded your concern to our support team.')
+            
+            return {
+                'fulfillmentText': f'{response_text}\n\n📞 For immediate assistance, you can also call us at +1 (555) 123-4567 or email support@dalscooter.com'
+            }
+        except Exception as e:
+            print(f"Error sending support notification: {e}")
+            return {'fulfillmentText': '📝 I\'ve noted your concern and our support team will be in touch. You can also contact us directly at support@dalscooter.com or call +1 (555) 123-4567 for immediate assistance.'}
+
+    elif intent_name == 'NavigationIntent':
+        # Extract navigation request from text
+        text = globals().get('current_text', '').lower()
+        
+        if 'register' in text or 'sign up' in text:
+            return {
+                'fulfillmentText': '👤 **Getting Started with DALScooter:**\n\n1. Click the "Sign Up" button on our homepage\n2. Fill in your personal information\n3. Complete our secure multi-factor authentication\n4. Verify your email address\n\nOnce registered, you can book bikes, access your account, and enjoy all our features! 🚀'
+            }
+        elif 'login' in text or 'log in' in text:
+            return {
+                'fulfillmentText': '🔐 **Signing In:**\n\n1. Click the "Login" button on our homepage\n2. Enter your email and password\n3. Complete the security verification\n\nNeed help with your account? Contact our support team!'
+            }
+        elif 'bike' in text or 'catalog' in text:
+            return {
+                'fulfillmentText': '🚲 **Browse Our Bikes:**\n\nYou can view all available bikes in our catalog section. We offer:\n\n• Gyroscooters - $15/hour\n• eBikes - $12/hour\n• Segways - $20/hour\n\nAll bikes are GPS-tracked and regularly maintained for your safety!'
+            }
+        elif 'profile' in text:
+            return {
+                'fulfillmentText': '👤 **Accessing Your Profile:**\n\n1. Log in to your account\n2. Click on your name in the top navigation\n3. Select "Profile" from the dropdown\n\nIn your profile, you can update personal information, view booking history, and manage preferences.'
+            }
+        elif 'contact' in text:
+            return {
+                'fulfillmentText': '📞 **Get In Touch:**\n\n• Email: support@dalscooter.com\n• Phone: +1 (555) 123-4567\n• Live Chat: Available 24/7\n• Address: 123 Innovation Drive, Halifax, NS\n\nWe\'re here to help anytime!'
+            }
+        else:
+            return {
+                'fulfillmentText': '🗺️ **Navigation Help:**\n\nI can help you find your way around DALScooter! Ask me about:\n\n• How to register or login\n• Browsing our bike catalog\n• Accessing your profile\n• Contact information\n\nWhat would you like to know more about?'
+            }
+
+    elif intent_name == 'Default Welcome Intent' or intent_name == 'sys.default_welcome_intent':
         return {
-            'fulfillmentText': f'I’ve forwarded your concern about {concern} to the franchise. They’ll contact you soon.'
+            'fulfillmentText': '👋 Welcome to DALScooter! I\'m your AI assistant.\n\nI can help you with:\n• Site navigation and information\n• Bike access codes\n• Booking assistance\n• Customer support\n\nWhat would you like help with today?'
         }
 
-    elif intent == 'NavigationIntent':
+    else:
         return {
-            'fulfillmentText': 'To register, click "Sign Up" on the homepage. For other navigation, let me know what you need!'
+            'fulfillmentText': f'🤖 I received your request about "{intent_name}" but I\'m not sure how to help with that yet. \n\nI can assist you with:\n• Site navigation\n• Bike access codes\n• Booking information\n• Customer support\n\nWhat would you like help with?'
         }
-
-    return {'fulfillmentText': 'Intent not handled.'}

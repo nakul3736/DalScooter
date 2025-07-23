@@ -1,31 +1,46 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { MessageCircle, X, Send, Bot, User, Minimize2, Maximize2 } from 'lucide-react';
+import { MessageCircle, X, Send, Bot, User, Minimize2, Maximize2, Shield, AlertCircle } from 'lucide-react';
+import { sendMessageToChatbot, createSessionId, getQuickActions, getUserType } from '../../services/chatbotService';
 
 const ChatWidget = ({ user }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [isMinimized, setIsMinimized] = useState(false);
-  const [messages, setMessages] = useState([
-    {
-      id: 1,
-      type: 'bot',
-      text: `Hello${user ? ` ${user.firstName}` : ''}! 👋 I'm your DALScooter AI assistant. How can I help you today?`,
-      timestamp: new Date()
-    }
-  ]);
+  const [messages, setMessages] = useState([]);
   const [inputMessage, setInputMessage] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [sessionId, setSessionId] = useState(null);
+  const [userType, setUserType] = useState('guest');
+  const [quickActions, setQuickActions] = useState([]);
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
 
-  const quickActions = [
-    { text: "How to register?", icon: "👤" },
-    { text: "Check bike availability", icon: "🚲" },
-    { text: "Booking help", icon: "📅" },
-    { text: "Pricing information", icon: "💰" },
-    { text: "Report an issue", icon: "⚠️" },
-    { text: "Contact support", icon: "📞" }
-  ];
+  // Initialize chat session and user type
+  useEffect(() => {
+    const newSessionId = createSessionId(user);
+    setSessionId(newSessionId);
+    
+    const currentUserType = getUserType(user);
+    setUserType(currentUserType);
+    
+    // Set initial welcome message based on user type
+    const welcomeMessages = {
+      guest: `👋 Welcome to DALScooter! I'm your AI assistant. I can help you with registration, browsing bikes, and general questions. How can I assist you today?`,
+      customer: `👋 Welcome back${user?.firstName ? `, ${user.firstName}` : ''}! I can help you with bike access codes, booking information, and account questions. What do you need help with?`,
+      franchise: `👋 Welcome, franchise operator! I can help you with bike operational details, booking management, and fleet information. How can I assist you today?`
+    };
+
+    setMessages([{
+      id: 1,
+      type: 'bot',
+      text: welcomeMessages[currentUserType] || welcomeMessages.guest,
+      timestamp: new Date(),
+      intent: 'welcome'
+    }]);
+
+    // Set quick actions based on user type
+    setQuickActions(getQuickActions(user));
+  }, [user]);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -42,100 +57,133 @@ const ChatWidget = ({ user }) => {
     }
   }, [isOpen]);
 
-  const simulateBotResponse = async (userMessage) => {
-    setIsTyping(true);
-    
-    // Simulate API delay
-    await new Promise(resolve => setTimeout(resolve, 1000 + Math.random() * 2000));
-    
-    let botResponse = "I'm here to help! Could you please provide more details about what you need assistance with?";
-    
-    // Simple response logic based on keywords
-    const message = userMessage.toLowerCase();
-    
-    if (message.includes('register') || message.includes('sign up')) {
-      botResponse = "To register for DALScooter:\n\n1. Click 'Get Started' on our homepage\n2. Fill in your personal information\n3. Complete our secure multi-factor authentication\n4. Verify your email\n\nYou'll be ready to ride in minutes! 🚀";
-    } else if (message.includes('bike') || message.includes('scooter') || message.includes('availability')) {
-      botResponse = "We have three types of vehicles available:\n\n🛴 Gyroscooter - $15/hour\n🚲 eBike - $12/hour\n🛹 Segway - $20/hour\n\nWould you like me to check availability in your area?";
-    } else if (message.includes('booking') || message.includes('book') || message.includes('rent')) {
-      if (user) {
-        botResponse = `Hi ${user.firstName}! To book a vehicle:\n\n1. Browse available vehicles in the catalog\n2. Select your preferred vehicle\n3. Choose date and time\n4. Confirm your booking\n\nNeed help with a specific booking?`;
-      } else {
-        botResponse = "To make a booking, you'll need to register first. Once registered, you can:\n\n1. Browse our vehicle catalog\n2. Select your preferred ride\n3. Choose date and time\n4. Confirm your booking\n\nWould you like help with registration?";
-      }
-    } else if (message.includes('price') || message.includes('cost') || message.includes('pricing')) {
-      botResponse = "Our pricing is simple and transparent:\n\n🛴 Gyroscooter: $15/hour\n🚲 eBike: $12/hour\n🛹 Segway: $20/hour\n\n✅ No hidden fees\n✅ Pay per use\n✅ Special rates for longer rentals";
-    } else if (message.includes('issue') || message.includes('problem') || message.includes('report')) {
-      botResponse = "I'm sorry to hear you're experiencing an issue. I can help you report it:\n\n1. Describe the problem\n2. Provide your booking reference (if applicable)\n3. I'll forward it to our support team\n\nWhat seems to be the problem?";
-    } else if (message.includes('support') || message.includes('help') || message.includes('contact')) {
-      botResponse = "I'm here to help! You can also reach our support team:\n\n📧 Email: support@dalscooter.com\n📞 Phone: +1 (555) 123-4567\n🕒 Hours: 24/7\n\nWhat do you need assistance with?";
-    } else if (message.includes('access code') || message.includes('unlock')) {
-      if (user) {
-        botResponse = "To get your vehicle access code:\n\n1. Provide your booking reference number\n2. I'll retrieve your access code and usage duration\n3. You can then unlock your vehicle\n\nWhat's your booking reference?";
-      } else {
-        botResponse = "Access codes are provided after booking confirmation. Please log in to your account or provide your booking reference number.";
-      }
-    }
-    
-    setIsTyping(false);
-    
-    const botMessage = {
-      id: Date.now(),
-      type: 'bot',
-      text: botResponse,
-      timestamp: new Date()
-    };
-    
-    setMessages(prev => [...prev, botMessage]);
-    
-    if (!isOpen) {
-      setUnreadCount(prev => prev + 1);
-    }
-  };
+  const handleSendMessage = async (messageText = null) => {
+    const textToSend = messageText || inputMessage.trim();
+    if (!textToSend) return;
 
-  const sendMessage = async (text) => {
-    if (!text.trim()) return;
-    
     const userMessage = {
       id: Date.now(),
       type: 'user',
-      text: text.trim(),
+      text: textToSend,
       timestamp: new Date()
     };
-    
+
     setMessages(prev => [...prev, userMessage]);
     setInputMessage('');
-    
-    // Simulate bot response
-    await simulateBotResponse(text);
+    setIsTyping(true);
+
+    try {
+      // Send message to frontend chatbot API
+      const botResponse = await sendMessageToChatbot(textToSend, sessionId, user);
+      
+      const botMessage = {
+        id: Date.now() + 1,
+        type: 'bot',
+        text: botResponse.text,
+        timestamp: new Date(),
+        intent: botResponse.intent,
+        confidence: botResponse.confidence,
+        suggestions: botResponse.suggestions || [],
+        actions: botResponse.actions || []
+      };
+
+      setMessages(prev => [...prev, botMessage]);
+
+      // Handle actions if present
+      if (botResponse.actions && botResponse.actions.length > 0) {
+        handleBotActions(botResponse.actions);
+      }
+
+      // Update unread count if chat is closed
+      if (!isOpen) {
+        setUnreadCount(prev => prev + 1);
+      }
+
+    } catch (error) {
+      console.error('Error sending message:', error);
+      
+      const errorMessage = {
+        id: Date.now() + 1,
+        type: 'bot',
+        text: '🤖 I apologize, but I encountered an issue. Please try again or contact our support team.',
+        timestamp: new Date(),
+        intent: 'error',
+        suggestions: ['Try again', 'Contact Support']
+      };
+
+      setMessages(prev => [...prev, errorMessage]);
+    } finally {
+      setIsTyping(false);
+    }
   };
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    sendMessage(inputMessage);
+  const handleBotActions = (actions) => {
+    actions.forEach(action => {
+      if (action.type === 'navigate' && action.target) {
+        // Handle navigation actions
+        setTimeout(() => {
+          window.location.href = action.target;
+        }, 1000);
+      }
+    });
   };
 
-  const handleQuickAction = (action) => {
-    sendMessage(action.text);
+  const handleQuickAction = (actionText) => {
+    handleSendMessage(actionText);
   };
 
-  const formatTime = (timestamp) => {
-    return timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const handleSuggestionClick = (suggestion) => {
+    handleSendMessage(suggestion);
+  };
+
+  const getUserTypeIcon = () => {
+    switch (userType) {
+      case 'customer':
+        return <User className="w-4 h-4 text-blue-500" />;
+      case 'franchise':
+        return <Shield className="w-4 h-4 text-purple-500" />;
+      default:
+        return <MessageCircle className="w-4 h-4 text-gray-500" />;
+    }
+  };
+
+  const getUserTypeLabel = () => {
+    switch (userType) {
+      case 'customer':
+        return 'Customer';
+      case 'franchise':
+        return 'Franchise';
+      default:
+        return 'Guest';
+    }
+  };
+
+  const getMessageIcon = (message) => {
+    if (message.intent === 'access_denied') {
+      return <AlertCircle className="w-4 h-4 text-red-500" />;
+    }
+    return <Bot className="w-4 h-4 text-blue-500" />;
+  };
+
+  const getMessageStyle = (message) => {
+    if (message.intent === 'access_denied') {
+      return 'bg-red-50 border-red-200 text-red-800';
+    }
+    return 'bg-gray-50 border-gray-200 text-gray-800';
   };
 
   if (!isOpen) {
     return (
-      <div className="fixed bottom-6 right-6 z-50">
+      <div className="fixed bottom-4 right-4 z-50">
         <button
           onClick={() => setIsOpen(true)}
-          className="relative bg-gradient-to-r from-purple-600 to-pink-600 w-16 h-16 rounded-full flex items-center justify-center text-white hover:from-purple-700 hover:to-pink-700 transition-all duration-300 transform hover:scale-110 shadow-xl"
-          aria-label="Open chat"
+          className="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white p-4 rounded-full shadow-lg transition-all duration-200 flex items-center gap-2 relative"
         >
-          <MessageCircle size={24} />
+          <MessageCircle className="w-6 h-6 text-white" />
           {unreadCount > 0 && (
-            <div className="absolute -top-2 -right-2 bg-red-500 text-white text-xs w-6 h-6 rounded-full flex items-center justify-center font-bold">
-              {unreadCount > 9 ? '9+' : unreadCount}
-            </div>
+            <span className="absolute -top-2 -right-2 bg-red-500 text-white text-xs rounded-full w-6 h-6 flex items-center justify-center">
+              {unreadCount}
+            </span>
           )}
         </button>
       </div>
@@ -143,37 +191,29 @@ const ChatWidget = ({ user }) => {
   }
 
   return (
-    <div className="fixed bottom-6 right-6 z-50">
-      <div className={`bg-slate-900/95 backdrop-blur-md rounded-2xl border border-slate-700/50 shadow-2xl transition-all duration-300 ${
+    <div className="fixed bottom-4 right-4 z-50">
+      <div className={`bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 rounded-2xl shadow-2xl border border-slate-800 transition-all duration-300 flex flex-col ${
         isMinimized ? 'w-80 h-16' : 'w-96 h-[600px]'
       }`}>
         {/* Header */}
-        <div className="flex items-center justify-between p-4 border-b border-slate-700/50">
-          <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 bg-gradient-to-r from-purple-500 to-pink-500 rounded-full flex items-center justify-center">
-              <Bot className="text-white" size={20} />
-            </div>
-            <div>
-              <h3 className="font-semibold text-white">DAL Assistant</h3>
-              <div className="flex items-center space-x-2">
-                <div className="w-2 h-2 bg-green-400 rounded-full"></div>
-                <span className="text-xs text-gray-400">Online</span>
-              </div>
-            </div>
+        <div className="bg-gradient-to-r from-purple-600 to-pink-600 text-white p-4 rounded-t-2xl flex items-center justify-between shadow-md">
+          <div className="flex items-center gap-2">
+            {getUserTypeIcon()}
+            <h3 className="font-semibold">DALScooter Assistant</h3>
+            <span className="text-pink-200 text-sm">({getUserTypeLabel()})</span>
           </div>
-          
-          <div className="flex items-center space-x-2">
+          <div className="flex items-center gap-2">
             <button
               onClick={() => setIsMinimized(!isMinimized)}
-              className="p-2 hover:bg-slate-700/50 rounded-lg transition-colors text-gray-400 hover:text-gray-300"
+              className="hover:bg-pink-700 p-1 rounded"
             >
-              {isMinimized ? <Maximize2 size={16} /> : <Minimize2 size={16} />}
+              {isMinimized ? <Maximize2 className="w-4 h-4" /> : <Minimize2 className="w-4 h-4" />}
             </button>
             <button
               onClick={() => setIsOpen(false)}
-              className="p-2 hover:bg-slate-700/50 rounded-lg transition-colors text-gray-400 hover:text-gray-300"
+              className="hover:bg-pink-700 p-1 rounded"
             >
-              <X size={16} />
+              <X className="w-4 h-4" />
             </button>
           </div>
         </div>
@@ -183,34 +223,30 @@ const ChatWidget = ({ user }) => {
             {/* Messages */}
             <div className="flex-1 overflow-y-auto p-4 space-y-4 h-96">
               {messages.map((message) => (
-                <div
-                  key={message.id}
-                  className={`flex ${message.type === 'user' ? 'justify-end' : 'justify-start'}`}
-                >
-                  <div className={`flex items-start space-x-2 max-w-[80%] ${
-                    message.type === 'user' ? 'flex-row-reverse space-x-reverse' : ''
+                <div key={message.id} className={`flex ${message.type === 'user' ? 'justify-end' : 'justify-start'}`}>
+                  <div className={`max-w-xs px-4 py-2 rounded-lg ${
+                    message.type === 'user' 
+                      ? 'bg-gradient-to-r from-purple-600 to-pink-600 text-white shadow' 
+                      : `${getMessageStyle(message)} border`
                   }`}>
-                    <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${
-                      message.type === 'user' 
-                        ? 'bg-gradient-to-r from-blue-500 to-cyan-500' 
-                        : 'bg-gradient-to-r from-purple-500 to-pink-500'
-                    }`}>
-                      {message.type === 'user' ? (
-                        <User className="text-white" size={16} />
-                      ) : (
-                        <Bot className="text-white" size={16} />
-                      )}
-                    </div>
-                    
-                    <div className={`rounded-2xl px-4 py-3 ${
-                      message.type === 'user'
-                        ? 'bg-gradient-to-r from-blue-600 to-cyan-600 text-white'
-                        : 'bg-slate-800/50 border border-slate-600/20 text-gray-100'
-                    }`}>
-                      <p className="text-sm whitespace-pre-line">{message.text}</p>
-                      <span className="text-xs opacity-70 mt-1 block">
-                        {formatTime(message.timestamp)}
-                      </span>
+                    <div className="flex items-start gap-2">
+                      {message.type === 'bot' && getMessageIcon(message)}
+                      <div className="flex-1">
+                        <p className="text-sm whitespace-pre-wrap">{message.text}</p>
+                        {message.suggestions && message.suggestions.length > 0 && (
+                          <div className="mt-2 flex flex-wrap gap-1">
+                            {message.suggestions.map((suggestion, index) => (
+                              <button
+                                key={index}
+                                onClick={() => handleSuggestionClick(suggestion)}
+                                className="text-xs px-2 py-1 bg-gradient-to-r from-purple-100 to-pink-100 text-purple-700 rounded hover:from-purple-200 hover:to-pink-200 transition-colors"
+                              >
+                                {suggestion}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -218,37 +254,33 @@ const ChatWidget = ({ user }) => {
               
               {isTyping && (
                 <div className="flex justify-start">
-                  <div className="flex items-start space-x-2">
-                    <div className="w-8 h-8 bg-gradient-to-r from-purple-500 to-pink-500 rounded-full flex items-center justify-center">
-                      <Bot className="text-white" size={16} />
-                    </div>
-                    <div className="bg-slate-800/50 border border-slate-600/20 rounded-2xl px-4 py-3">
+                  <div className="bg-slate-800/80 border border-slate-700 px-4 py-2 rounded-lg">
+                    <div className="flex items-center gap-2">
+                      <Bot className="w-4 h-4 text-pink-500" />
                       <div className="flex space-x-1">
-                        <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce"></div>
-                        <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{animationDelay: '0.1s'}}></div>
-                        <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{animationDelay: '0.2s'}}></div>
+                        <div className="w-2 h-2 bg-pink-400 rounded-full animate-bounce"></div>
+                        <div className="w-2 h-2 bg-pink-400 rounded-full animate-bounce" style={{ animationDelay: '0.1s' }}></div>
+                        <div className="w-2 h-2 bg-pink-400 rounded-full animate-bounce" style={{ animationDelay: '0.2s' }}></div>
                       </div>
                     </div>
                   </div>
                 </div>
               )}
-              
               <div ref={messagesEndRef} />
             </div>
 
             {/* Quick Actions */}
-            {messages.length <= 1 && (
-              <div className="px-4 pb-4">
-                <p className="text-xs text-gray-400 mb-3">Quick actions:</p>
-                <div className="grid grid-cols-2 gap-2">
-                  {quickActions.slice(0, 4).map((action, index) => (
+            {quickActions.length > 0 && (
+              <div className="px-4 py-2 border-t border-slate-800 bg-slate-900/80 rounded-b-none">
+                <div className="flex flex-wrap gap-2">
+                  {quickActions.map((action, index) => (
                     <button
                       key={index}
-                      onClick={() => handleQuickAction(action)}
-                      className="flex items-center space-x-2 p-3 bg-slate-800/30 hover:bg-slate-700/50 rounded-lg border border-slate-600/20 transition-colors text-left"
+                      onClick={() => handleQuickAction(action.text)}
+                      className="text-xs px-3 py-1 bg-gradient-to-r from-purple-500/90 to-pink-500/90 text-white border-none rounded-full hover:from-purple-600 hover:to-pink-600 shadow transition-colors"
                     >
-                      <span className="text-lg">{action.icon}</span>
-                      <span className="text-xs text-gray-300">{action.text}</span>
+                      <span>{action.icon}</span>
+                      {action.text}
                     </button>
                   ))}
                 </div>
@@ -256,30 +288,24 @@ const ChatWidget = ({ user }) => {
             )}
 
             {/* Input */}
-            <div className="p-4 border-t border-slate-700/50">
-              <form onSubmit={handleSubmit} className="flex space-x-2">
+            <div className="p-4 border-t border-slate-800 bg-slate-900/80 rounded-b-2xl">
+              <div className="flex gap-2 items-center">
                 <input
                   ref={inputRef}
                   type="text"
                   value={inputMessage}
                   onChange={(e) => setInputMessage(e.target.value)}
+                  onKeyPress={(e) => e.key === 'Enter' && handleSendMessage()}
                   placeholder="Type your message..."
-                  className="flex-1 bg-slate-800/50 border border-slate-600/20 rounded-xl px-4 py-3 text-white placeholder-gray-400 focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all duration-300"
-                  disabled={isTyping}
+                  className="flex-1 border border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 bg-slate-800/80 text-white placeholder-gray-400 px-4 py-3"
                 />
                 <button
-                  type="submit"
-                  disabled={!inputMessage.trim() || isTyping}
-                  className="bg-gradient-to-r from-purple-600 to-pink-600 p-3 rounded-xl hover:from-purple-700 hover:to-pink-700 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed text-white"
+                  onClick={() => handleSendMessage()}
+                  disabled={!inputMessage.trim()}
+                  className="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 disabled:bg-gray-400 text-white p-3 rounded-lg transition-colors shadow flex items-center justify-center"
                 >
-                  <Send size={20} />
+                  <Send className="w-5 h-5" />
                 </button>
-              </form>
-              
-              <div className="flex items-center justify-center mt-3">
-                <span className="text-xs text-gray-500">
-                  Powered by Google Dialogflow • Always learning
-                </span>
               </div>
             </div>
           </>

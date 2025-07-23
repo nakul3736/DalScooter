@@ -34,16 +34,15 @@ function App() {
       if (storedUser) {
         // Verify the user is still authenticated with Amplify
         const authResult = await getCurrentAuthenticatedUser();
-        
         if (authResult.isAuthenticated) {
           // Update user data with latest info from Amplify if available
           const updatedUser = {
             ...storedUser,
             ...authResult.user?.attributes && {
-              email: authResult.user.attributes.email,
-              firstName: authResult.user.attributes.given_name || storedUser.firstName,
-              lastName: authResult.user.attributes.family_name || storedUser.lastName,
-              userType: authResult.user.attributes['custom:user_type'] || storedUser.userType || 'customer'
+              email: authResult.tokens.idToken.payload.email,
+              firstName: authResult.tokens.idToken.payload.given_name || storedUser.firstName,
+              lastName: authResult.tokens.idToken.payload.family_name || storedUser.lastName,
+              userType: authResult.tokens.idToken.payload["custom:user_type"] || storedUser.userType
             }
           };
           setUser(updatedUser);
@@ -81,8 +80,8 @@ function App() {
     // Determine user type based on stored userType or email
     if (!user) return 'guest';
     
-    if (user.userType) {
-      return user.userType;
+    if (user.user_type) {
+      return user.user_type;
     }
     
     // Fallback logic - default to customer for authenticated users

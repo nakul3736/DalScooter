@@ -12,10 +12,10 @@ const amplifyConfig = {
     region: process.env.REACT_APP_AWS_REGION || 'us-east-1',
 
     // REQUIRED - Amazon Cognito User Pool ID
-    userPoolId: process.env.REACT_APP_USER_POOL_ID || 'us-east-1_NbN7SOnt8',
+    userPoolId: process.env.REACT_APP_USER_POOL_ID || 'us-east-1_oEOPbtuhP',
 
     // REQUIRED - Amazon Cognito Web Client ID (26-char alphanumeric string)
-    userPoolClientId: process.env.REACT_APP_USER_POOL_WEB_CLIENT_ID || '7h4refornhepo01sod1tbn3n28',
+    userPoolClientId: process.env.REACT_APP_USER_POOL_WEB_CLIENT_ID || '1fh6q2qne8t6qil0kfcgk9sicr',
     },
     authenticationFlowType: 'CUSTOM_AUTH',
   }

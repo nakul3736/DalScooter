@@ -90,7 +90,7 @@ const Profile = ({ user }) => {
         {/* Profile Image & Basic Info */}
         <div className="bg-slate-700/30 rounded-2xl p-6 border border-slate-600/20">
           <div className="text-center">
-            <div className={`w-24 h-24 bg-gradient-to-r ${userTypeInfo.color} rounded-full flex items-center justify-center text-3xl mx-auto mb-4`}>
+            <div className="w-24 h-24 bg-gradient-to-r from-purple-500 to-pink-500 rounded-full flex items-center justify-center text-3xl mx-auto mb-4 shadow border-4 border-white/10">
               {userTypeInfo.icon}
             </div>
             <h3 className="text-xl font-bold text-white mb-2">
@@ -367,7 +367,7 @@ const Profile = ({ user }) => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 pt-24 pb-12">
+    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 pt-[72px] pb-12 overflow-x-hidden">
       <div className="container mx-auto px-6 lg:px-8">
         <div className="flex items-center justify-between mb-8">
           <h1 className="text-3xl lg:text-4xl font-bold text-white">
@@ -413,7 +413,7 @@ const Profile = ({ user }) => {
           </div>
 
           {/* Main Content */}
-          <div className="lg:col-span-3">
+          <div className="lg:col-span-3 min-h-[400px] max-h-[70vh] overflow-y-auto">
             <div className="bg-gradient-to-r from-slate-800/50 to-slate-700/50 backdrop-blur-sm rounded-2xl border border-slate-600/20 p-8">
               {renderTabContent()}
             </div>
