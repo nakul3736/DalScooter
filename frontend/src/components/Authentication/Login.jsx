@@ -94,18 +94,18 @@ const Login = ({ onLogin }) => {
   const handleLoginSuccess = async (userData = null) => {
     try {
       // Get current user data if not provided
-      if (!userData) {
+      
         const currentUser = await getCurrentAuthenticatedUser();
-        userData = currentUser.user;
-      }
+        userData = currentUser;
+      
 
       // Prepare user data for the app
       const completeUserData = {
         id: userData.userId,
-        email: userData.attributes?.email || formData.email,
-        firstName: userData.attributes?.given_name || '',
-        lastName: userData.attributes?.family_name || '',
-        userType: userData.attributes?.['custom:user_type'] || 'customer',
+        email: userData.tokens.idToken.payload?.email || formData.email,
+        firstName: userData.tokens.idToken.payload?.given_name || '',
+        lastName: userData.tokens.idToken.payload?.family_name || '',
+        userType: userData.tokens.idToken.payload?.['custom:user_type'] || 'customer',
         isAuthenticated: true,
         mfaCompleted: true,
         authenticatedAt: new Date().toISOString()

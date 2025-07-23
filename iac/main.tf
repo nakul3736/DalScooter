@@ -13,6 +13,8 @@ data "aws_secretsmanager_secret" "gcp_credentials" {
   name = var.secrets_manager_name
 }
 
+data "aws_caller_identity" "current" {}
+
 module "vpc" {
   source    = "./modules/vpc"
   cidr_block = "10.0.0.0/16"
@@ -37,7 +39,7 @@ module "dialogflow" {
   source         = "./modules/dialogflow"
   gcp_project_id = var.gcp_project_id
   suffix         = var.resource_suffix
-  webhook_url    = module.api_gateway.invoke_url
+  webhook_url    = "https://dummy-webhook-url.com"
 }
 
 module "lambda_dialogflow_webhook" {
@@ -103,6 +105,19 @@ module "lambda_cancel_booking" {
   bookings_table_arn  = module.dynamodb.table_arns["bookings"]
 }
 
+module "lambda_frontend_chatbot" {
+  source              = "./lambda_functions/frontend_chatbot"
+  suffix              = var.resource_suffix
+  booking_table_name  = module.dynamodb.table_names["bookings"]
+  booking_table_arn   = module.dynamodb.table_arns["bookings"]
+  aws_account_id      = data.aws_caller_identity.current.account_id
+  secrets_manager_arn = data.aws_secretsmanager_secret.gcp_credentials.arn
+  gcp_project_id      = var.gcp_project_id
+  dialogflow_location = "us-central1"
+  dialogflow_agent_id = module.dialogflow.agent_id
+  dialogflow_flow_id  = module.dialogflow.start_flow_id
+}
+
 module "api_gateway" {
   source     = "./modules/api_gateway"
   suffix     = var.resource_suffix
@@ -113,6 +128,7 @@ module "api_gateway" {
     delete_bike = module.lambda_delete_bike.lambda_arn
     book_bike = module.lambda_book_bike.lambda_arn
     cancel_booking = module.lambda_cancel_booking.lambda_arn
+    frontend_chatbot = module.lambda_frontend_chatbot.lambda_arn
     dialogflow_webhook = module.lambda_dialogflow_webhook.lambda_arn
   }
   stage_name = "dev"
@@ -152,5 +168,20 @@ output "lambda_functions" {
     cancel_booking = module.lambda_cancel_booking.lambda_arn
     lambda_dialogflow_webhook = module.lambda_dialogflow_webhook.lambda_arn
   }
+}
+
+output "dialogflow_cx_agent" {
+  value = {
+    agent_id = module.dialogflow.agent_id
+    agent_name = module.dialogflow.agent_name
+    start_flow_id = module.dialogflow.start_flow_id
+    webhook_url = "${module.api_gateway.invoke_url}/chat"
+  }
+  description = "DialogFlow CX Agent information for frontend integration"
+}
+
+output "gcp_project_id" {
+  value = var.gcp_project_id
+  description = "GCP Project ID for DialogFlow CX integration"
 }
 

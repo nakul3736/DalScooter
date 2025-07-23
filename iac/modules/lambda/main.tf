@@ -17,6 +17,7 @@ resource "aws_lambda_function" "dialogflow_webhook" {
       SUFFIX             = var.suffix
       GCP_PROJECT_ID     = var.gcp_project_id
       BOOKING_TABLE = var.dynamodb_table_name
+      AWS_ACCOUNT_ID = data.aws_caller_identity.current.account_id
     }
   }
 

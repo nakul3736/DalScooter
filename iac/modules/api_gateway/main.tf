@@ -42,11 +42,45 @@ locals {
       lambda_key  = "cancel_booking"
       resource_id = aws_api_gateway_resource.booking_id.id
     }
+    "frontend_chatbot" = {
+      path        = "chatbot"
+      method      = "POST"
+      lambda_key  = "frontend_chatbot"
+      resource_id = aws_api_gateway_resource.chatbot.id
+    }
     "dialogflow_webhook" = {
       path        = "chat"
       method      = "POST"
       lambda_key  = "dialogflow_webhook"
       resource_id = aws_api_gateway_resource.chat.id
+    }
+  }
+
+  # Define unique resources for OPTIONS methods
+  unique_resources = {
+    "chat" = {
+      resource_id = aws_api_gateway_resource.chat.id
+      methods     = ["POST"]
+    }
+    "chatbot" = {
+      resource_id = aws_api_gateway_resource.chatbot.id
+      methods     = ["POST"]
+    }
+    "bikes" = {
+      resource_id = aws_api_gateway_resource.bikes.id
+      methods     = ["GET", "POST"]
+    }
+    "bike_id" = {
+      resource_id = aws_api_gateway_resource.bike_id.id
+      methods     = ["PUT", "DELETE"]
+    }
+    "bookings" = {
+      resource_id = aws_api_gateway_resource.bookings.id
+      methods     = ["POST"]
+    }
+    "booking_id" = {
+      resource_id = aws_api_gateway_resource.booking_id.id
+      methods     = ["DELETE"]
     }
   }
 }
@@ -55,6 +89,13 @@ resource "aws_api_gateway_resource" "chat" {
   rest_api_id = aws_api_gateway_rest_api.api.id
   parent_id   = aws_api_gateway_rest_api.api.root_resource_id
   path_part   = "chat"
+}
+
+# Create chatbot resource for frontend API
+resource "aws_api_gateway_resource" "chatbot" {
+  rest_api_id = aws_api_gateway_rest_api.api.id
+  parent_id   = aws_api_gateway_rest_api.api.root_resource_id
+  path_part   = "chatbot"
 }
 
 # Create bikes resource
@@ -95,6 +136,98 @@ resource "aws_api_gateway_method" "methods" {
   authorization = "NONE"
 }
 
+# Add CORS method responses for actual methods
+resource "aws_api_gateway_method_response" "method_responses" {
+  for_each = local.api_routes
+
+  rest_api_id = aws_api_gateway_rest_api.api.id
+  resource_id = each.value.resource_id
+  http_method = aws_api_gateway_method.methods[each.key].http_method
+  status_code = "200"
+
+  response_parameters = {
+    "method.response.header.Access-Control-Allow-Origin"  = true
+    "method.response.header.Access-Control-Allow-Headers" = true
+    "method.response.header.Access-Control-Allow-Methods" = true
+  }
+}
+
+# Add CORS integration responses for actual methods
+resource "aws_api_gateway_integration_response" "integration_responses" {
+  for_each = local.api_routes
+
+  rest_api_id = aws_api_gateway_rest_api.api.id
+  resource_id = each.value.resource_id
+  http_method = aws_api_gateway_method.methods[each.key].http_method
+  status_code = aws_api_gateway_method_response.method_responses[each.key].status_code
+
+  response_parameters = {
+    "method.response.header.Access-Control-Allow-Origin"  = "'*'"
+    "method.response.header.Access-Control-Allow-Headers" = "'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token,X-Amz-User-Agent'"
+    "method.response.header.Access-Control-Allow-Methods" = "'GET,POST,PUT,DELETE,OPTIONS'"
+  }
+
+  depends_on = [
+    aws_api_gateway_integration.integrations
+  ]
+}
+
+# Create OPTIONS methods for CORS preflight requests
+resource "aws_api_gateway_method" "options_methods" {
+  for_each = local.unique_resources
+
+  rest_api_id   = aws_api_gateway_rest_api.api.id
+  resource_id   = each.value.resource_id
+  http_method   = "OPTIONS"
+  authorization = "NONE"
+}
+
+# Mock integration for OPTIONS methods (no Lambda needed)
+resource "aws_api_gateway_integration" "options_integrations" {
+  for_each = local.unique_resources
+
+  rest_api_id = aws_api_gateway_rest_api.api.id
+  resource_id = each.value.resource_id
+  http_method = aws_api_gateway_method.options_methods[each.key].http_method
+  type        = "MOCK"
+
+  request_templates = {
+    "application/json" = "{\"statusCode\": 200}"
+  }
+}
+
+# Method responses for OPTIONS
+resource "aws_api_gateway_method_response" "options_responses" {
+  for_each = local.unique_resources
+
+  rest_api_id = aws_api_gateway_rest_api.api.id
+  resource_id = each.value.resource_id
+  http_method = aws_api_gateway_method.options_methods[each.key].http_method
+  status_code = "200"
+
+  response_parameters = {
+    "method.response.header.Access-Control-Allow-Origin"  = true
+    "method.response.header.Access-Control-Allow-Headers" = true
+    "method.response.header.Access-Control-Allow-Methods" = true
+  }
+}
+
+# Integration responses for OPTIONS
+resource "aws_api_gateway_integration_response" "options_integration_responses" {
+  for_each = local.unique_resources
+
+  rest_api_id = aws_api_gateway_rest_api.api.id
+  resource_id = each.value.resource_id
+  http_method = aws_api_gateway_method.options_methods[each.key].http_method
+  status_code = aws_api_gateway_method_response.options_responses[each.key].status_code
+
+  response_parameters = {
+    "method.response.header.Access-Control-Allow-Origin"  = "'*'"
+    "method.response.header.Access-Control-Allow-Headers" = "'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token,X-Amz-User-Agent'"
+    "method.response.header.Access-Control-Allow-Methods" = "'${join(",", each.value.methods)},OPTIONS'"
+  }
+}
+
 resource "aws_api_gateway_integration" "integrations" {
   for_each = local.api_routes
 
@@ -108,9 +241,26 @@ resource "aws_api_gateway_integration" "integrations" {
 
 resource "aws_api_gateway_deployment" "deployment" {
   depends_on = [
-    aws_api_gateway_integration.integrations
+    aws_api_gateway_integration.integrations,
+    aws_api_gateway_integration.options_integrations,
+    aws_api_gateway_integration_response.integration_responses,
+    aws_api_gateway_integration_response.options_integration_responses
   ]
   rest_api_id = aws_api_gateway_rest_api.api.id
+
+  # Force redeployment when CORS configuration changes
+  triggers = {
+    redeployment = sha1(jsonencode([
+      aws_api_gateway_method.methods,
+      aws_api_gateway_method.options_methods,
+      aws_api_gateway_integration.integrations,
+      aws_api_gateway_integration.options_integrations,
+    ]))
+  }
+
+  lifecycle {
+    create_before_destroy = true
+  }
 }
 
 resource "aws_api_gateway_stage" "dev" {

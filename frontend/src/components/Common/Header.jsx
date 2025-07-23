@@ -80,9 +80,9 @@ const Header = ({ user, onLogout }) => {
               <div className="relative">
                 <button
                   onClick={() => setIsProfileOpen(!isProfileOpen)}
-                  className="flex items-center space-x-3 bg-gradient-to-r from-slate-800/50 to-slate-700/50 backdrop-blur-sm rounded-xl p-3 border border-slate-600/20 hover:border-purple-500/30 transition-all duration-300"
+                  className="flex items-center space-x-3 bg-gradient-to-r from-slate-800/50 to-slate-700/50 backdrop-blur-sm rounded-xl h-12 px-3 py-0 border border-slate-600/20 hover:border-purple-500/30 transition-all duration-300"
                 >
-                  <div className={`w-8 h-8 bg-gradient-to-r ${getUserTypeColor(user.userType)} rounded-lg flex items-center justify-center`}>
+                  <div className={`w-8 h-8 bg-gradient-to-r from-purple-500 to-pink-500 rounded-lg flex items-center justify-center shadow border-2 border-white/10`}>
                     <span className="text-sm">
                       {getUserTypeBadge(user.userType).icon}
                     </span>
@@ -102,7 +102,7 @@ const Header = ({ user, onLogout }) => {
                   <div className="absolute right-0 mt-2 w-64 bg-slate-800/95 backdrop-blur-md rounded-xl border border-slate-600/20 shadow-2xl">
                     <div className="p-4 border-b border-slate-600/20">
                       <div className="flex items-center space-x-3">
-                        <div className={`w-12 h-12 bg-gradient-to-r ${getUserTypeColor(user.userType)} rounded-xl flex items-center justify-center`}>
+                        <div className={`w-12 h-12 bg-gradient-to-r from-purple-500 to-pink-500 rounded-xl flex items-center justify-center shadow border-2 border-white/10`}>
                           <span className="text-lg">
                             {getUserTypeBadge(user.userType).icon}
                           </span>
