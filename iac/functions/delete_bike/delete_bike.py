@@ -93,9 +93,13 @@ def lambda_handler(event, context):
             # If bookings table doesn't exist or other error, log but continue with deletion
             print(f"Warning: Could not check bookings: {str(e)}")
         
-        # Delete the bike
-        bikes_table.delete_item(Key={'bikeId': bike_id})
-        
+        # Instead of deleting, set status to 'deleted'
+        bikes_table.update_item(
+            Key={'bikeId': bike_id},
+            UpdateExpression='SET #status = :status',
+            ExpressionAttributeNames={'#status': 'status'},
+            ExpressionAttributeValues={':status': 'deleted'}
+        )
         return {
             'statusCode': 200,
             'headers': {
@@ -103,7 +107,7 @@ def lambda_handler(event, context):
                 'Access-Control-Allow-Origin': '*'
             },
             'body': json.dumps({
-                'message': 'Bike deleted successfully',
+                'message': 'Bike marked as deleted successfully',
                 'bikeId': bike_id
             })
         }

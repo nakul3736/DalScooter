@@ -94,6 +94,16 @@ module "lambda_book_bike" {
   bookings_table_name = module.dynamodb.table_names["bookings"]
   bikes_table_arn     = module.dynamodb.table_arns["bikes"]
   bookings_table_arn  = module.dynamodb.table_arns["bookings"]
+  booking_request_queue_url = aws_sqs_queue.booking_request_queue.id
+  booking_request_queue_arn = aws_sqs_queue.booking_request_queue.arn
+}
+
+module "lambda_book_bike_approval" {
+  source                    = "./lambda_functions/book_bike_approval"
+  suffix                    = var.resource_suffix
+  bikes_table_name          = module.dynamodb.table_names["bikes"]
+  bookings_table_name       = module.dynamodb.table_names["bookings"]
+  booking_request_queue_arn = aws_sqs_queue.booking_request_queue.arn
 }
 
 module "lambda_cancel_booking" {
@@ -133,6 +143,7 @@ module "api_gateway" {
   }
   stage_name = "dev"
   aws_region = var.aws_region
+  cognito_user_pool_arn = module.cognito.user_pool_arn
   depends_on = [
     module.lambda_create_bike,
     module.lambda_edit_bike,
@@ -148,6 +159,40 @@ module "cognito" {
   source          = "./modules/cognito"
   user_pool_name  = "dalscooter-user-pool-basic"
   dalscooter_user_security_table_arn = module.dynamodb.table_arns["dalscooter-user-security"]
+}
+
+resource "aws_sqs_queue" "booking_request_queue" {
+  name = "booking-request-queue-${var.resource_suffix}"
+}
+
+resource "aws_sqs_queue_policy" "allow_lambda_poll" {
+  queue_url = aws_sqs_queue.booking_request_queue.id
+
+  policy = jsonencode({
+    Version = "2012-10-17",
+    Statement = [
+      {
+        Sid = "AllowLambdaPoll",
+        Effect = "Allow",
+        Principal = "*",
+        Action = [
+          "sqs:ReceiveMessage",
+          "sqs:DeleteMessage",
+          "sqs:GetQueueAttributes",
+          "sqs:GetQueueUrl"
+        ],
+        Resource = aws_sqs_queue.booking_request_queue.arn
+      }
+    ]
+  })
+}
+
+output "booking_request_queue_url" {
+  value = aws_sqs_queue.booking_request_queue.id
+}
+
+output "booking_request_queue_arn" {
+  value = aws_sqs_queue.booking_request_queue.arn
 }
 
 output "agent_id" {

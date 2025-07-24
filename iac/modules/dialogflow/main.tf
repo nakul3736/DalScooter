@@ -25,8 +25,8 @@ resource "google_dialogflow_cx_entity_type" "booking_reference" {
   display_name = "BookingReference"
   kind         = "KIND_REGEXP"
   entities {
-    value = "([A-Z]{3}[0-9]{3})"
-    synonyms = ["([A-Z]{3}[0-9]{3})"]
+    value = "([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})"
+    synonyms = ["([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})"]
   }
 }
 
@@ -141,28 +141,28 @@ resource "google_dialogflow_cx_intent" "get_bike_access_code_intent" {
   
   training_phrases {
     parts {
-      text = "What is my bike access code for booking ABC123?"
+      text = "What is my bike access code for booking b749f7b6-aefd-46c7-841f-5e525e197656?"
     }
     repeat_count = 1
   }
   
   training_phrases {
     parts {
-      text = "I need the access code for CDE789"
+      text = "I need the access code for b749f7b6-aefd-46c7-841f-5e525e197656"
     }
     repeat_count = 1
   }
   
   training_phrases {
     parts {
-      text = "How do I unlock my bike? My booking reference is EFG345"
+      text = "How do I unlock my bike? My booking reference is b749f7b6-aefd-46c7-841f-5e525e197656"
     }
     repeat_count = 1
   }
   
   training_phrases {
     parts {
-      text = "Access code for booking reference GHI901"
+      text = "Access code for booking reference b749f7b6-aefd-46c7-841f-5e525e197656"
     }
     repeat_count = 1
   }
@@ -181,28 +181,28 @@ resource "google_dialogflow_cx_intent" "franchise_bike_details_intent" {
   
   training_phrases {
     parts {
-      text = "What bike number is booked for ABC123?"
+      text = "What bike number is booked for b749f7b6-aefd-46c7-841f-5e525e197656?"
     }
     repeat_count = 1
   }
   
   training_phrases {
     parts {
-      text = "Show me bike details for booking CDE789"
+      text = "Show me bike details for booking b749f7b6-aefd-46c7-841f-5e525e197656"
     }
     repeat_count = 1
   }
   
   training_phrases {
     parts {
-      text = "Which bike is reserved for reference EFG345?"
+      text = "Which bike is reserved for reference b749f7b6-aefd-46c7-841f-5e525e197656?"
     }
     repeat_count = 1
   }
   
   training_phrases {
     parts {
-      text = "Get bike info for GHI901"
+      text = "Get bike info for b749f7b6-aefd-46c7-841f-5e525e197656"
     }
     repeat_count = 1
   }

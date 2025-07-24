@@ -137,37 +137,46 @@ def handle_intent(intent_name, booking_ref, concern, page):
     if intent_name == 'GetBikeAccessCodeIntent':
         # Extract booking reference from the text if not in parameters
         if not booking_ref:
-            # Try to extract from text using regex
+            # Try to extract from text using UUID regex
             import re
             text = globals().get('current_text', '')
-            match = re.search(r'([A-Z]{3}[0-9]{3})', text)
+            match = re.search(r'([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})', text)
             if match:
                 booking_ref = match.group(1)
-        
+
         if not booking_ref:
-            return {'fulfillmentText': 'Please provide your booking reference code (format: ABC123) to get your bike access code. You can find this in your booking confirmation email.'}
-        
+            return {'fulfillmentText': 'Please provide your booking reference code (UUID format) to get your bike access code. You can find this in your booking confirmation email.'}
+
+        # Extract userId from sessionInfo if available
+        user_id = None
         try:
-            # Try different table key formats
-            response = None
-            
-            # Try with booking_ref as key
-            try:
-                response = table.get_item(Key={'booking_ref': booking_ref})
-            except:
-                # Try with bookingId as key
-                try:
-                    response = table.get_item(Key={'bookingId': booking_ref})
-                except:
-                    pass
-            
+            # Try to get userId from sessionInfo.parameters
+            user_id = parameters.get('userId') or parameters.get('user_id')
+        except Exception:
+            pass
+
+        try:
+            response = table.get_item(Key={'bookingId': booking_ref})
             if response and 'Item' in response:
                 item = response['Item']
-                access_code = item.get('access_code', item.get('accessCode', 'N/A'))
-                duration = item.get('duration', item.get('bookingDuration', 'N/A'))
-                
+                # Check user ownership
+                if user_id and item.get('userId') != user_id:
+                    return {'fulfillmentText': '❌ You are not authorized to access this booking. Please check your booking reference or log in with the correct account.'}
+                # Check booking status
+                if item.get('status') != 'active':
+                    return {'fulfillmentText': f'❌ Your booking is not active (current status: {item.get("status")}). You can only get access codes for active bookings.'}
+                # Check access code and expiry
+                access_code = item.get('accessCode')
+                expires_at = item.get('accessCodeExpiresAt')
+                from datetime import datetime, timezone
+                if not access_code or not expires_at:
+                    return {'fulfillmentText': '❌ No access code is available for this booking yet. Please wait for approval or contact support.'}
+                now = datetime.now(timezone.utc)
+                expires_dt = datetime.fromisoformat(expires_at.replace('Z', '+00:00'))
+                if now > expires_dt:
+                    return {'fulfillmentText': '❌ Your access code has expired. Please make a new booking or contact support.'}
                 return {
-                    'fulfillmentText': f'🔐 Your bike access code for booking {booking_ref} is: **{access_code}**\n\n⏰ Valid for: {duration} hours\n\nTo unlock your bike, enter this code on the bike\'s keypad. Have a great ride! 🚲'
+                    'fulfillmentText': f'🔐 Your bike access code for booking {booking_ref} is: **{access_code}**\n\n⏰ Valid until: {expires_at}\n\nTo unlock your bike, enter this code on the bike\'s keypad. Have a great ride! 🚲'
                 }
             else:
                 return {'fulfillmentText': f'❌ Sorry, I couldn\'t find a booking with reference {booking_ref}. Please double-check your booking reference or contact support if you need assistance.'}

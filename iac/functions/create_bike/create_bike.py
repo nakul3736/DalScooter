@@ -33,7 +33,7 @@ def lambda_handler(event, context):
             }
         
         # Validate required fields
-        required_fields = ['name', 'type', 'accessCode']
+        required_fields = ['name', 'type']
         for field in required_fields:
             if not body.get(field):
                 return {
@@ -56,7 +56,6 @@ def lambda_handler(event, context):
             'name': body['name'],
             'type': body['type'],
             'ownerId': user_id,
-            'accessCode': body['accessCode'],
             'description': body.get('description', ''),
             'location': body.get('location', ''),
             'pricePerHour': str(body.get('pricePerHour', 0)),

@@ -72,6 +72,29 @@ def lambda_handler(event, context):
                 })
             }
         
+        # Check for active bookings before allowing edit
+        bookings_table = dynamodb.Table(os.environ['BOOKINGS_TABLE'])
+        try:
+            bookings_response = bookings_table.scan(
+                FilterExpression=boto3.dynamodb.conditions.Attr('bikeId').eq(bike_id) & \
+                                boto3.dynamodb.conditions.Attr('status').eq('active')
+            )
+            active_bookings = bookings_response.get('Items', [])
+            if active_bookings:
+                return {
+                    'statusCode': 409,
+                    'headers': {
+                        'Content-Type': 'application/json',
+                        'Access-Control-Allow-Origin': '*'
+                    },
+                    'body': json.dumps({
+                        'error': 'Cannot edit bike with active bookings. Please wait for bookings to complete or cancel them first.',
+                        'activeBookings': len(active_bookings)
+                    })
+                }
+        except Exception as e:
+            print(f"Warning: Could not check bookings: {str(e)}")
+        
         # Build update expression for fields that can be updated
         update_expression = "SET updatedAt = :updatedAt"
         expression_attribute_values = {':updatedAt': datetime.utcnow().isoformat()}

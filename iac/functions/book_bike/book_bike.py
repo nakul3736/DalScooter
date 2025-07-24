@@ -10,6 +10,10 @@ dynamodb = boto3.resource('dynamodb')
 bikes_table = dynamodb.Table(os.environ['BIKES_TABLE'])
 bookings_table = dynamodb.Table(os.environ['BOOKINGS_TABLE'])
 
+# Add SQS client and queue URL from environment
+sqs = boto3.client('sqs')
+SQS_QUEUE_URL = os.environ['BOOKING_REQUEST_QUEUE_URL']
+
 def lambda_handler(event, context):
     try:
         # Parse the event body
@@ -154,57 +158,49 @@ def lambda_handler(event, context):
         
         # Calculate duration and total cost
         duration_hours = (end_dt - start_dt).total_seconds() / 3600
-        # Fix: Get price from bike data and convert to Decimal for DynamoDB
         try:
             price_per_hour = Decimal(str(bike.get('pricePerHour', 0)))
         except (ValueError, TypeError):
             price_per_hour = Decimal('0')
-        
         total_cost = Decimal(str(duration_hours)) * price_per_hour
         
-        # Create booking record
+        # Create booking record with status 'pending'
         booking_data = {
             'bookingId': booking_id,
             'userId': user_id,
             'bikeId': bike_id,
             'startDate': start_date,
             'endDate': end_date,
-            'status': 'active',
+            'status': 'pending',
             'durationHours': str(round(duration_hours, 2)),
             'totalCost': str(round(float(total_cost), 2)),
             'createdAt': datetime.utcnow().isoformat(),
             'updatedAt': datetime.utcnow().isoformat()
         }
-        
-        # Save booking to DynamoDB
         bookings_table.put_item(Item=booking_data)
         
-        # Update bike status to booked (optional, depending on business logic)
-        # bikes_table.update_item(
-        #     Key={'bikeId': bike_id},
-        #     UpdateExpression='SET #status = :status, updatedAt = :updatedAt',
-        #     ExpressionAttributeNames={'#status': 'status'},
-        #     ExpressionAttributeValues={
-        #         ':status': 'booked',
-        #         ':updatedAt': datetime.utcnow().isoformat()
-        #     }
-        # )
-        
+        # Enqueue booking request to SQS (include bookingId)
+        booking_request = {
+            'bookingId': booking_id,
+            'userId': user_id,
+            'bikeId': bike_id,
+            'startDate': start_date,
+            'endDate': end_date,
+            'requestTime': datetime.utcnow().isoformat()
+        }
+        sqs.send_message(
+            QueueUrl=SQS_QUEUE_URL,
+            MessageBody=json.dumps(booking_request)
+        )
         return {
-            'statusCode': 201,
+            'statusCode': 202,
             'headers': {
                 'Content-Type': 'application/json',
                 'Access-Control-Allow-Origin': '*'
             },
             'body': json.dumps({
-                'message': 'Bike booked successfully',
-                'bookingId': booking_id,
-                'booking': booking_data,
-                'bike': {
-                    'bikeId': bike['bikeId'],
-                    'name': bike['name'],
-                    'type': bike['type']
-                }
+                'message': 'Booking request received and is pending approval.',
+                'bookingId': booking_id
             })
         }
         
