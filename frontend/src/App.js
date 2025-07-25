@@ -30,7 +30,6 @@ function App() {
     try {
       // First check if there's stored user data
       const storedUser = getStoredUserData();
-      
       if (storedUser) {
         // Verify the user is still authenticated with Amplify
         const authResult = await getCurrentAuthenticatedUser();
@@ -42,7 +41,8 @@ function App() {
               email: authResult.tokens.idToken.payload.email,
               firstName: authResult.tokens.idToken.payload.given_name || storedUser.firstName,
               lastName: authResult.tokens.idToken.payload.family_name || storedUser.lastName,
-              userType: authResult.tokens.idToken.payload["custom:user_type"] || storedUser.userType
+              userType: authResult.tokens.idToken.payload["custom:user_type"] || storedUser.userType,
+              userId: authResult.user.userId
             }
           };
           setUser(updatedUser);

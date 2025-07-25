@@ -54,6 +54,30 @@ locals {
       lambda_key  = "dialogflow_webhook"
       resource_id = aws_api_gateway_resource.chat.id
     }
+    "reply_to_customer" = {
+      path        = "reply"
+      method      = "POST"
+      lambda_key  = "reply_to_customer"
+      resource_id = aws_api_gateway_resource.reply.id
+    }
+    "get_conversations" = {
+      path        = "conversations"
+      method      = "GET"
+      lambda_key  = "get_conversations"
+      resource_id = aws_api_gateway_resource.conversations.id
+    }
+    "get_messages" = {
+      path        = "messages"
+      method      = "GET"
+      lambda_key  = "get_messages"
+      resource_id = aws_api_gateway_resource.messages.id
+    }
+    "close_conversation" = {
+      path        = "conversations/close"
+      method      = "POST"
+      lambda_key  = "close_conversation"
+      resource_id = aws_api_gateway_resource.conversations_close.id
+    }
   }
 
   # Define unique resources for OPTIONS methods
@@ -81,6 +105,22 @@ locals {
     "booking_id" = {
       resource_id = aws_api_gateway_resource.booking_id.id
       methods     = ["DELETE"]
+    }
+    "reply" = {
+      resource_id = aws_api_gateway_resource.reply.id
+      methods     = ["POST"]
+    }
+    "conversations" = {
+      resource_id = aws_api_gateway_resource.conversations.id
+      methods     = ["GET", "POST"]
+    }
+    "messages" = {
+      resource_id = aws_api_gateway_resource.messages.id
+      methods     = ["GET"]
+    }
+    "conversations_close" = {
+      resource_id = aws_api_gateway_resource.conversations_close.id
+      methods     = ["POST"]
     }
   }
 }
@@ -124,6 +164,34 @@ resource "aws_api_gateway_resource" "booking_id" {
   rest_api_id = aws_api_gateway_rest_api.api.id
   parent_id   = aws_api_gateway_resource.bookings.id
   path_part   = "{bookingId}"
+}
+
+# Create reply resource
+resource "aws_api_gateway_resource" "reply" {
+  rest_api_id = aws_api_gateway_rest_api.api.id
+  parent_id   = aws_api_gateway_rest_api.api.root_resource_id
+  path_part   = "reply"
+}
+
+# Create conversations resource
+resource "aws_api_gateway_resource" "conversations" {
+  rest_api_id = aws_api_gateway_rest_api.api.id
+  parent_id   = aws_api_gateway_rest_api.api.root_resource_id
+  path_part   = "conversations"
+}
+
+# Create messages resource
+resource "aws_api_gateway_resource" "messages" {
+  rest_api_id = aws_api_gateway_rest_api.api.id
+  parent_id   = aws_api_gateway_rest_api.api.root_resource_id
+  path_part   = "messages"
+}
+
+# Create conversations_close resource
+resource "aws_api_gateway_resource" "conversations_close" {
+  rest_api_id = aws_api_gateway_rest_api.api.id
+  parent_id   = aws_api_gateway_resource.conversations.id
+  path_part   = "close"
 }
 
 # Dynamic API Gateway methods and integrations

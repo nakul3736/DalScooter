@@ -12,13 +12,14 @@ resource "aws_lambda_function" "dialogflow_webhook" {
   filename      = data.archive_file.dialogflow_webhook_zip.output_path
 
   environment {
-    variables = {
+    variables = merge({
       SECRETS_MANAGER_ARN = var.secrets_manager_arn
       SUFFIX             = var.suffix
       GCP_PROJECT_ID     = var.gcp_project_id
-      BOOKING_TABLE = var.dynamodb_table_name
-      AWS_ACCOUNT_ID = data.aws_caller_identity.current.account_id
-    }
+      BOOKING_TABLE      = var.dynamodb_table_name
+      AWS_ACCOUNT_ID     = data.aws_caller_identity.current.account_id
+    },
+    length(trimspace(var.incoming_messages_queue_url)) > 0 ? { INCOMING_MESSAGES_QUEUE_URL = var.incoming_messages_queue_url } : {})
   }
 
   tags = {
@@ -78,6 +79,20 @@ resource "aws_iam_role_policy" "sns_access" {
   })
 }
 
+resource "aws_iam_role_policy" "sqs_send_access" {
+  count = length(trimspace(var.incoming_messages_queue_url)) > 0 ? 1 : 0
+  name   = "sqs_send_access_policy-${var.suffix}"
+  role   = aws_iam_role.lambda_exec.id
+  policy = jsonencode({
+    Version = "2012-10-17",
+    Statement = [{
+      Effect = "Allow",
+      Action = ["sqs:SendMessage"],
+      Resource = "arn:aws:sqs:${var.aws_region}:${data.aws_caller_identity.current.account_id}:incoming-messages-queue-${var.suffix}"
+    }]
+  })
+}
+
 data "aws_caller_identity" "current" {}
 
 variable "suffix" {
@@ -104,6 +119,12 @@ variable "dynamodb_table_name" {
   description = "Name of the DynamoDB table"
   type        = string
   default     = "Bookings"
+}
+
+variable "incoming_messages_queue_url" {
+  description = "URL of the SQS queue for incoming customer support messages"
+  type        = string
+  default     = ""
 }
 
 output "lambda_arn" {

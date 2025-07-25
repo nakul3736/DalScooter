@@ -44,7 +44,12 @@ def lambda_handler(event, context):
         is_authenticated = user_context.get('isAuthenticated', False)
         user_name = user_context.get('userName')
         
-        print(f"Processing message: '{message}' for user type: {user_type}, session: {session_id}")
+        # Always append userId to the message for Dialogflow entity extraction
+        message_with_userid = message
+        if user_id:
+            message_with_userid = f"{message} [USERID:{user_id}]"
+        
+        print(f"Processing message: '{message_with_userid}' for user type: {user_type}, session: {session_id}")
         
         if not message:
             return create_response_with_cors({
@@ -67,7 +72,7 @@ def lambda_handler(event, context):
             })
         
         # Call DialogFlow CX using Google Cloud client
-        dialogflow_response = call_dialogflow_cx_with_client(message, session_id, user_context)
+        dialogflow_response = call_dialogflow_cx_with_client(message_with_userid, session_id, user_context)
         
         # Enhance response with frontend-specific features
         enhanced_response = enhance_response_for_frontend(dialogflow_response, user_type)

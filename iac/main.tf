@@ -30,6 +30,8 @@ module "dynamodb" {
     bookings = { hash_key = "bookingId", attribute_type = "S" }
     feedback = { hash_key = "feedback_id", attribute_type = "S" }
     dalscooter-user-security = { hash_key = "user_id", attribute_type = "S" }
+    chat_log = { hash_key = "messageId", attribute_type = "S" }
+    conversation_table = { hash_key = "conversationId", attribute_type = "S" }
   }
   suffix    = var.resource_suffix
   depends_on = [module.vpc]
@@ -49,6 +51,7 @@ module "lambda_dialogflow_webhook" {
   gcp_project_id      = var.gcp_project_id
   aws_region          = var.aws_region
   dynamodb_table_name = module.dynamodb.table_arns["bookings"]
+  incoming_messages_queue_url = aws_sqs_queue.incoming_messages_queue.id
 }
 
 module "lambda_create_bike" {
@@ -140,6 +143,10 @@ module "api_gateway" {
     cancel_booking = module.lambda_cancel_booking.lambda_arn
     frontend_chatbot = module.lambda_frontend_chatbot.lambda_arn
     dialogflow_webhook = module.lambda_dialogflow_webhook.lambda_arn
+    reply_to_customer = module.lambda_reply_to_customer.lambda_arn
+    get_conversations = module.lambda_get_conversations.lambda_arn
+    get_messages = module.lambda_get_messages.lambda_arn
+    close_conversation = module.lambda_close_conversation.lambda_arn
   }
   stage_name = "dev"
   aws_region = var.aws_region
@@ -151,7 +158,11 @@ module "api_gateway" {
     module.lambda_delete_bike,
     module.lambda_book_bike,
     module.lambda_cancel_booking,
-    module.lambda_dialogflow_webhook
+    module.lambda_dialogflow_webhook,
+    module.lambda_reply_to_customer,
+    module.lambda_get_conversations,
+    module.lambda_get_messages,
+    module.lambda_close_conversation
   ]
 }
 
@@ -187,6 +198,10 @@ resource "aws_sqs_queue_policy" "allow_lambda_poll" {
   })
 }
 
+resource "aws_sqs_queue" "incoming_messages_queue" {
+  name = "incoming-messages-queue-${var.resource_suffix}"
+}
+
 output "booking_request_queue_url" {
   value = aws_sqs_queue.booking_request_queue.id
 }
@@ -212,6 +227,10 @@ output "lambda_functions" {
     book_bike = module.lambda_book_bike.lambda_arn
     cancel_booking = module.lambda_cancel_booking.lambda_arn
     lambda_dialogflow_webhook = module.lambda_dialogflow_webhook.lambda_arn
+    reply_to_customer = module.lambda_reply_to_customer.lambda_arn
+    get_conversations = module.lambda_get_conversations.lambda_arn
+    get_messages = module.lambda_get_messages.lambda_arn
+    close_conversation = module.lambda_close_conversation.lambda_arn
   }
 }
 
@@ -228,5 +247,87 @@ output "dialogflow_cx_agent" {
 output "gcp_project_id" {
   value = var.gcp_project_id
   description = "GCP Project ID for DialogFlow CX integration"
+}
+
+module "lambda_assign_franchise" {
+  source              = "./lambda_functions/assign_franchise"
+  suffix              = var.resource_suffix
+  conversation_table_name = module.dynamodb.table_names["conversation_table"]
+  conversation_table_arn  = module.dynamodb.table_arns["conversation_table"]
+  user_pool_id        = module.cognito.user_pool_id
+  incoming_messages_queue_arn = aws_sqs_queue.incoming_messages_queue.arn
+}
+
+resource "aws_lambda_event_source_mapping" "assign_franchise_sqs_trigger" {
+  event_source_arn = aws_sqs_queue.incoming_messages_queue.arn
+  function_name    = module.lambda_assign_franchise.lambda_arn
+  enabled          = true
+  batch_size       = 1
+}
+
+resource "aws_iam_role_policy" "assign_franchise_sqs_policy" {
+  name   = "assign_franchise_sqs_policy-${var.resource_suffix}"
+  role   = module.lambda_assign_franchise.lambda_role_id
+  policy = jsonencode({
+    Version = "2012-10-17",
+    Statement = [
+      {
+        Effect = "Allow",
+        Action = [
+          "sqs:ReceiveMessage",
+          "sqs:DeleteMessage",
+          "sqs:GetQueueAttributes",
+          "sqs:GetQueueUrl"
+        ],
+        Resource = aws_sqs_queue.incoming_messages_queue.arn
+      },
+      {
+        Effect = "Allow",
+        Action = [
+          "dynamodb:PutItem",
+          "dynamodb:UpdateItem",
+          "dynamodb:GetItem"
+        ],
+        Resource = module.dynamodb.table_arns["conversation_table"]
+      },
+      {
+        Effect = "Allow",
+        Action = [
+          "cognito-idp:ListUsers"
+        ],
+        Resource = module.cognito.user_pool_arn
+      }
+    ]
+  })
+}
+
+module "lambda_reply_to_customer" {
+  source              = "./lambda_functions/reply_to_customer"
+  suffix              = var.resource_suffix
+  chat_log_table_name = module.dynamodb.table_names["chat_log"]
+  chat_log_table_arn  = module.dynamodb.table_arns["chat_log"]
+  conversation_table_name = module.dynamodb.table_names["conversation_table"]
+  conversation_table_arn  = module.dynamodb.table_arns["conversation_table"]
+}
+
+module "lambda_get_conversations" {
+  source              = "./lambda_functions/get_conversations"
+  suffix              = var.resource_suffix
+  conversation_table_name = module.dynamodb.table_names["conversation_table"]
+  conversation_table_arn  = module.dynamodb.table_arns["conversation_table"]
+}
+
+module "lambda_get_messages" {
+  source              = "./lambda_functions/get_messages"
+  suffix              = var.resource_suffix
+  chat_log_table_name = module.dynamodb.table_names["chat_log"]
+  chat_log_table_arn  = module.dynamodb.table_arns["chat_log"]
+}
+
+module "lambda_close_conversation" {
+  source              = "./lambda_functions/close_conversation"
+  suffix              = var.resource_suffix
+  conversation_table_name = module.dynamodb.table_names["conversation_table"]
+  conversation_table_arn  = module.dynamodb.table_arns["conversation_table"]
 }
 
