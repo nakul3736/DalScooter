@@ -15,6 +15,7 @@ resource "aws_lambda_function" "book_bike" {
     variables = {
       BIKES_TABLE = var.bikes_table_name
       BOOKINGS_TABLE = var.bookings_table_name
+      BOOKING_REQUEST_QUEUE_URL = var.booking_request_queue_url
     }
   }
 
@@ -67,6 +68,19 @@ resource "aws_iam_role_policy" "dynamodb_access" {
   })
 }
 
+resource "aws_iam_role_policy" "sqs_access" {
+  name   = "sqs_access_policy-${var.suffix}"
+  role   = aws_iam_role.lambda_exec.id
+  policy = jsonencode({
+    Version = "2012-10-17",
+    Statement = [{
+      Effect = "Allow",
+      Action = ["sqs:SendMessage"],
+      Resource = var.booking_request_queue_arn
+    }]
+  })
+}
+
 variable "suffix" {
   description = "Suffix for resource names"
   type        = string
@@ -89,6 +103,16 @@ variable "bikes_table_arn" {
 
 variable "bookings_table_arn" {
   description = "DynamoDB bookings table ARN"
+  type        = string
+}
+
+variable "booking_request_queue_url" {
+  description = "SQS queue URL for booking requests"
+  type        = string
+}
+
+variable "booking_request_queue_arn" {
+  description = "SQS queue ARN for booking requests"
   type        = string
 }
 

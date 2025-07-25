@@ -133,7 +133,8 @@ resource "aws_api_gateway_method" "methods" {
   rest_api_id   = aws_api_gateway_rest_api.api.id
   resource_id   = each.value.resource_id
   http_method   = each.value.method
-  authorization = "NONE"
+  authorization = contains(["get_bikes", "frontend_chatbot", "dialogflow_webhook"], each.key) ? "NONE" : "COGNITO_USER_POOLS"
+  authorizer_id = contains(["get_bikes", "frontend_chatbot", "dialogflow_webhook"], each.key) ? null : aws_api_gateway_authorizer.cognito.id
 }
 
 # Add CORS method responses for actual methods
@@ -280,6 +281,14 @@ resource "aws_lambda_permission" "lambda_permissions" {
   source_arn    = "${aws_api_gateway_rest_api.api.execution_arn}/*/*"
 }
 
+resource "aws_api_gateway_authorizer" "cognito" {
+  name                    = "CognitoAuthorizer"
+  rest_api_id             = aws_api_gateway_rest_api.api.id
+  identity_source         = "method.request.header.Authorization"
+  type                    = "COGNITO_USER_POOLS"
+  provider_arns           = [var.cognito_user_pool_arn]
+}
+
 data "aws_caller_identity" "current" {}
 
 variable "suffix" {
@@ -299,6 +308,11 @@ variable "stage_name" {
 
 variable "aws_region" {
   description = "AWS region"
+  type        = string
+}
+
+variable "cognito_user_pool_arn" {
+  description = "ARN of the Cognito User Pool"
   type        = string
 }
 

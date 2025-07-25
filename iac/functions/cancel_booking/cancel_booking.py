@@ -70,12 +70,14 @@ def lambda_handler(event, context):
 
         bookings_table.update_item(
             Key={'bookingId': booking_id},
-            UpdateExpression='SET #status = :status, updatedAt = :updatedAt, cancelledAt = :cancelledAt',
+            UpdateExpression='SET #status = :status, updatedAt = :updatedAt, cancelledAt = :cancelledAt, accessCode = :accessCode, accessCodeExpiresAt = :accessCodeExpiresAt',
             ExpressionAttributeNames={'#status': 'status'},
             ExpressionAttributeValues={
                 ':status': 'cancelled',
                 ':updatedAt': datetime.utcnow().isoformat(),
-                ':cancelledAt': datetime.utcnow().isoformat()
+                ':cancelledAt': datetime.utcnow().isoformat(),
+                ':accessCode': None,
+                ':accessCodeExpiresAt': None
             },
             ReturnValues='ALL_NEW'
         )

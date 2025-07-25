@@ -7,6 +7,9 @@ from google.cloud import dialogflowcx_v3 as dialogflow
 from google.oauth2 import service_account
 from google.cloud.dialogflowcx_v3.types import TextInput, QueryInput
 
+dynamodb = boto3.resource('dynamodb')
+bookings_table = dynamodb.Table(os.environ.get('BOOKINGS_TABLE', 'Bookings'))
+
 def lambda_handler(event, context):
     """
     Frontend Chatbot API Lambda
