@@ -14,6 +14,15 @@ const Header = ({ user, onLogout }) => {
     { name: 'Contact', href: '/contact' }
   ];
 
+  // Add Dashboard to navigation for franchise users
+  const getNavigationItems = () => {
+    const items = [...navigation];
+    if (user && (user.userType === 'franchise' || user.user_type === 'franchise')) {
+      items.splice(2, 0, { name: 'Dashboard', href: '/dashboard' }); // Insert after Scooters
+    }
+    return items;
+  };
+
   const isActive = (path) => {
     return location.pathname === path;
   };
@@ -56,7 +65,7 @@ const Header = ({ user, onLogout }) => {
 
           {/* Desktop Navigation */}
           <div className="hidden lg:flex items-center space-x-8">
-            {navigation.map((item) => (
+            {getNavigationItems().map((item) => (
               <Link
                 key={item.name}
                 to={item.href}
@@ -64,6 +73,10 @@ const Header = ({ user, onLogout }) => {
                   isActive(item.href)
                     ? 'text-purple-400 bg-purple-500/10'
                     : 'text-gray-300 hover:text-purple-400 hover:bg-purple-500/5'
+                } ${
+                  item.name === 'Dashboard' 
+                    ? 'bg-gradient-to-r from-green-600/20 to-teal-600/20 border border-green-500/30 hover:from-green-600/30 hover:to-teal-600/30' 
+                    : ''
                 }`}
               >
                 {item.name}
@@ -197,7 +210,7 @@ const Header = ({ user, onLogout }) => {
         {isMenuOpen && (
           <div className="lg:hidden py-4 border-t border-slate-700/50">
             <div className="space-y-2">
-              {navigation.map((item) => (
+              {getNavigationItems().map((item) => (
                 <Link
                   key={item.name}
                   to={item.href}
@@ -205,6 +218,10 @@ const Header = ({ user, onLogout }) => {
                     isActive(item.href)
                       ? 'text-purple-400 bg-purple-500/10'
                       : 'text-gray-300 hover:text-purple-400 hover:bg-purple-500/5'
+                  } ${
+                    item.name === 'Dashboard' 
+                      ? 'bg-gradient-to-r from-green-600/20 to-teal-600/20 border border-green-500/30' 
+                      : ''
                   }`}
                   onClick={() => setIsMenuOpen(false)}
                 >
