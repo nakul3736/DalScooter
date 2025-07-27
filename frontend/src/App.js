@@ -15,7 +15,6 @@ import ForgotPassword from './components/Authentication/ForgotPassword';
 import ResetPassword from './components/Authentication/ResetPassword';
 import ChatWidget from './components/Chatbot/ChatWidget';
 import Contact from './pages/Contact';
-import BikeManagementDemo from './components/Demo/BikeManagementDemo';
 import { getCurrentAuthenticatedUser, logoutUser, getStoredUserData, clearStoredUserData } from './services/authService';
 import './App.css'
 
@@ -127,7 +126,6 @@ function App() {
             <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route path="/reset-password" element={<ResetPassword />} />
             <Route path="/contact" element={<Contact />} />
-            <Route path="/demo/bike-management" element={<BikeManagementDemo />} />
             
             <Route 
               path="/dashboard" 

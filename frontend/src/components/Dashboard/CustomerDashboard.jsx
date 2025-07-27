@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Calendar, MapPin, Clock, Battery, Star, ChevronRight, Activity, CreditCard, Bell, TrendingUp } from 'lucide-react';
+import { getUserBookings, getNotifications } from '../../services/apiService';
 
 const CustomerDashboard = ({ user }) => {
   const [activeBookings, setActiveBookings] = useState([]);
@@ -9,128 +10,75 @@ const CustomerDashboard = ({ user }) => {
   const [notifications, setNotifications] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  const mockActiveBookings = [
-    {
-      id: 'DAL123456',
-      vehicleName: 'Urban Glider Pro',
-      vehicleType: 'gyroscooter',
-      vehicleImage: '🛴',
-      startTime: '2025-01-15T14:30:00',
-      endTime: '2025-01-15T16:30:00',
-      location: 'Downtown Plaza',
-      accessCode: '7429',
-      status: 'active',
-      battery: 85,
-      totalCost: 30,
-      duration: '2 hours'
-    },
-    {
-      id: 'DAL789012',
-      vehicleName: 'EcoRide Electric',
-      vehicleType: 'ebike',
-      vehicleImage: '🚲',
-      startTime: '2025-01-15T18:00:00',
-      endTime: '2025-01-15T20:00:00',
-      location: 'University Campus',
-      accessCode: '3856',
-      status: 'upcoming',
-      battery: 92,
-      totalCost: 24,
-      duration: '2 hours'
-    }
-  ];
+  useEffect(() => {
+    loadDashboardData();
+  }, []);
 
-  const mockRecentActivity = [
-    {
-      id: 1,
-      type: 'booking_completed',
-      title: 'Trip completed',
-      description: 'PowerBike Max - University to Downtown',
-      time: '2 hours ago',
-      icon: '✅',
-      amount: '$18.00'
-    },
-    {
-      id: 2,
-      type: 'feedback_submitted',
-      title: 'Feedback submitted',
-      description: 'Rated Urban Glider Pro - 5 stars',
-      time: '1 day ago',
-      icon: '⭐',
-      amount: null
-    },
-    {
-      id: 3,
-      type: 'booking_created',
-      title: 'New booking',
-      description: 'Segway Elite reserved for tomorrow',
-      time: '2 days ago',
-      icon: '📅',
-      amount: '$40.00'
-    },
-    {
-      id: 4,
-      type: 'payment_processed',
-      title: 'Payment processed',
-      description: 'Automatic payment for last trip',
-      time: '3 days ago',
-      icon: '💳',
-      amount: '$15.00'
-    }
-  ];
-
-  const mockStats = {
-    totalTrips: 23,
-    totalDistance: 127.5,
-    totalSaved: 89.20,
-    favoriteVehicle: 'eBike',
-    thisMonth: {
-      trips: 8,
-      distance: 45.2,
-      spent: 156.50
+  const loadDashboardData = async () => {
+    try {
+      setIsLoading(true);
+      
+      // Load user bookings
+      const bookings = await getUserBookings();
+      const activeBookings = bookings.filter(booking => 
+        booking.status === 'active' || booking.status === 'upcoming'
+      );
+      setActiveBookings(activeBookings);
+      
+      // Load notifications
+      const userNotifications = await getNotifications();
+      setNotifications(userNotifications);
+      
+      // Calculate stats from bookings
+      const completedBookings = bookings.filter(b => b.status === 'completed');
+      const stats = {
+        totalTrips: completedBookings.length,
+        totalDistance: completedBookings.reduce((sum, b) => sum + (b.distance || 0), 0),
+        totalSavings: completedBookings.reduce((sum, b) => sum + (b.savings || 5), 0),
+        favoriteVehicle: 'Electric Scooter'
+      };
+      setStats(stats);
+      
+      // Generate recent activity from bookings
+      const recentActivity = completedBookings
+        .slice(0, 5)
+        .map((booking, index) => ({
+          id: index + 1,
+          type: 'booking_completed',
+          title: 'Trip completed',
+          description: `${booking.vehicleName || 'Vehicle'} - ${booking.location || 'Unknown location'}`,
+          time: formatTimeAgo(booking.endTime),
+          icon: '✅'
+        }));
+      setRecentActivity(recentActivity);
+      
+    } catch (error) {
+      console.error('Error loading dashboard data:', error);
+      // Set empty states on error
+      setActiveBookings([]);
+      setNotifications([]);
+      setStats({
+        totalTrips: 0,
+        totalDistance: 0,
+        totalSavings: 0,
+        favoriteVehicle: 'None'
+      });
+      setRecentActivity([]);
+    } finally {
+      setIsLoading(false);
     }
   };
 
-  const mockNotifications = [
-    {
-      id: 1,
-      type: 'booking_reminder',
-      title: 'Upcoming booking reminder',
-      message: 'Your EcoRide Electric booking starts in 30 minutes',
-      time: '30 min',
-      read: false,
-      priority: 'high'
-    },
-    {
-      id: 2,
-      type: 'maintenance',
-      title: 'Vehicle maintenance complete',
-      message: 'Your favorite Urban Glider Pro is back in service',
-      time: '2 hours',
-      read: false,
-      priority: 'medium'
-    },
-    {
-      id: 3,
-      type: 'promotion',
-      title: 'Weekend discount available',
-      message: '20% off all Segway rentals this weekend',
-      time: '1 day',
-      read: true,
-      priority: 'low'
-    }
-  ];
-
-  useEffect(() => {
-    // Simulate loading data
-    setTimeout(() => {
-      setActiveBookings(mockActiveBookings);
-      setRecentActivity(mockRecentActivity);
-      setStats(mockStats);
-      setNotifications(mockNotifications);
-      setIsLoading(false);
-    }, 1500);
-  }, []);
+  const formatTimeAgo = (dateString) => {
+    if (!dateString) return 'Unknown time';
+    const date = new Date(dateString);
+    const now = new Date();
+    const diffInHours = Math.floor((now - date) / (1000 * 60 * 60));
+    
+    if (diffInHours < 1) return 'Less than an hour ago';
+    if (diffInHours < 24) return `${diffInHours} hours ago`;
+    return `${Math.floor(diffInHours / 24)} days ago`;
+  };
 
   const getVehicleColor = (type) => {
     switch (type) {
@@ -323,7 +271,7 @@ const CustomerDashboard = ({ user }) => {
                   ))
                 ) : (
                   <div className="text-center py-8">
-                    <div className="text-4xl mb-4">📅</div>
+                    <Calendar size={32} className="text-purple-400 mb-4 mx-auto" />
                     <h3 className="text-lg font-semibold text-white mb-2">No Active Bookings</h3>
                     <p className="text-gray-400 mb-4">Ready for your next adventure?</p>
                     <Link to="/catalog">

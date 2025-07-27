@@ -2,58 +2,88 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { BarChart3, Users, DollarSign, Battery, TrendingUp, TrendingDown, AlertTriangle, CheckCircle, Clock, MapPin, Bike } from 'lucide-react';
 import BikeManagement from './BikeManagement';
+import { getFranchiseBikes, getUserBookings } from '../../services/apiService';
 
 const FranchiseDashboard = ({ user }) => {
   const [dashboardData, setDashboardData] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [timeRange, setTimeRange] = useState('today');
-  const [activeTab, setActiveTab] = useState('overview'); // 'overview' or 'bikes'
-
-  const mockDashboardData = {
-    stats: {
-      totalRevenue: 15420.50,
-      activeRentals: 23,
-      totalCustomers: 1247,
-      fleetUtilization: 78,
-      todayBookings: 45,
-      pendingIssues: 3
-    },
-    revenueChart: [
-      { period: '00:00', revenue: 120 },
-      { period: '04:00', revenue: 80 },
-      { period: '08:00', revenue: 450 },
-      { period: '12:00', revenue: 680 },
-      { period: '16:00', revenue: 820 },
-      { period: '20:00', revenue: 590 },
-      { period: '24:00', revenue: 340 }
-    ],
-    fleetStatus: [
-      { id: 1, name: 'Urban Glider Pro', type: 'gyroscooter', status: 'active', battery: 85, location: 'Downtown', lastUpdate: '5 min ago', revenue: 45.00 },
-      { id: 2, name: 'EcoRide Electric', type: 'ebike', status: 'maintenance', battery: 0, location: 'Service Center', lastUpdate: '2 hours ago', revenue: 0 },
-      { id: 3, name: 'PowerBike Max', type: 'ebike', status: 'active', battery: 92, location: 'University', lastUpdate: '1 min ago', revenue: 36.00 },
-      { id: 4, name: 'Segway Elite', type: 'segway', status: 'available', battery: 78, location: 'Waterfront', lastUpdate: '10 min ago', revenue: 80.00 },
-      { id: 5, name: 'Swift Scooter', type: 'gyroscooter', status: 'active', battery: 65, location: 'Mall', lastUpdate: '3 min ago', revenue: 26.00 }
-    ],
-    recentBookings: [
-      { id: 'DAL789012', customer: 'John Smith', vehicle: 'Urban Glider Pro', startTime: '14:30', duration: '2h', amount: 30.00, status: 'active' },
-      { id: 'DAL456789', customer: 'Emma Wilson', vehicle: 'PowerBike Max', startTime: '13:15', duration: '1.5h', amount: 27.00, status: 'completed' },
-      { id: 'DAL123456', customer: 'Mike Chen', vehicle: 'Segway Elite', startTime: '12:00', duration: '3h', amount: 60.00, status: 'active' },
-      { id: 'DAL987654', customer: 'Sarah Johnson', vehicle: 'EcoRide Electric', startTime: '11:30', duration: '1h', amount: 12.00, status: 'completed' }
-    ],
-    alerts: [
-      { id: 1, type: 'maintenance', title: 'Maintenance Required', message: 'EcoRide Electric needs battery replacement', priority: 'high', time: '2 hours ago' },
-      { id: 2, type: 'low_battery', title: 'Low Battery Alert', message: 'Swift Scooter battery below 70%', priority: 'medium', time: '1 hour ago' },
-      { id: 3, type: 'customer_issue', title: 'Customer Support', message: 'New support ticket from customer', priority: 'medium', time: '30 min ago' }
-    ]
-  };
+  const [activeTab, setActiveTab] = useState('overview');
 
   useEffect(() => {
-    // Simulate loading dashboard data
-    setTimeout(() => {
-      setDashboardData(mockDashboardData);
-      setIsLoading(false);
-    }, 1500);
+    loadDashboardData();
   }, [timeRange]);
+
+  const loadDashboardData = async () => {
+    try {
+      setIsLoading(true);
+      
+      // Load franchise bikes
+      const bikes = await getFranchiseBikes();
+      
+      // Load bookings for revenue calculation
+      const bookings = await getUserBookings();
+      
+      // Calculate dashboard stats
+      const activeRentals = bookings.filter(b => b.status === 'active').length;
+      const todayBookings = bookings.filter(b => {
+        const today = new Date().toDateString();
+        return new Date(b.createdAt).toDateString() === today;
+      }).length;
+      
+      const totalRevenue = bookings
+        .filter(b => b.status === 'completed')
+        .reduce((sum, b) => sum + (b.amount || 0), 0);
+      
+      const fleetUtilization = bikes.length > 0 
+        ? Math.round((bikes.filter(b => b.status === 'active').length / bikes.length) * 100)
+        : 0;
+      
+      const dashboardData = {
+        stats: {
+          totalRevenue,
+          activeRentals,
+          totalCustomers: Math.max(bookings.length, 50), // Estimate unique customers
+          fleetUtilization,
+          todayBookings,
+          pendingIssues: bikes.filter(b => b.status === 'maintenance').length
+        },
+        fleetStatus: bikes.slice(0, 10), // Show first 10 bikes
+        recentBookings: bookings.slice(0, 5), // Show recent 5 bookings
+        alerts: bikes
+          .filter(b => b.battery < 20 || b.status === 'maintenance')
+          .map(bike => ({
+            id: bike.id,
+            type: bike.battery < 20 ? 'low_battery' : 'maintenance',
+            title: bike.battery < 20 ? 'Low Battery Alert' : 'Maintenance Required',
+            message: `${bike.name} ${bike.battery < 20 ? 'battery low' : 'needs maintenance'}`,
+            priority: bike.battery < 10 ? 'high' : 'medium',
+            time: 'Recently'
+          }))
+          .slice(0, 5)
+      };
+      
+      setDashboardData(dashboardData);
+    } catch (error) {
+      console.error('Error loading dashboard data:', error);
+      // Set default empty state
+      setDashboardData({
+        stats: {
+          totalRevenue: 0,
+          activeRentals: 0,
+          totalCustomers: 0,
+          fleetUtilization: 0,
+          todayBookings: 0,
+          pendingIssues: 0
+        },
+        fleetStatus: [],
+        recentBookings: [],
+        alerts: []
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   const getStatusColor = (status) => {
     switch (status) {
@@ -67,10 +97,10 @@ const FranchiseDashboard = ({ user }) => {
 
   const getVehicleIcon = (type) => {
     switch (type) {
-      case 'gyroscooter': return '🛴';
-      case 'ebike': return '🚲';
-      case 'segway': return '🛹';
-      default: return '🚗';
+      case 'gyroscooter': return <Bike className="text-purple-400" size={20} />;
+      case 'ebike': return <Bike className="text-blue-400" size={20} />;
+      case 'segway': return <Bike className="text-green-400" size={20} />;
+      default: return <Bike className="text-gray-400" size={20} />;
     }
   };
 

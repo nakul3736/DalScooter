@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Menu, X, User, LogOut, Settings, Bell } from 'lucide-react';
+import { Menu, X, User, LogOut, Settings, Bell, Users } from 'lucide-react';
 
 const Header = ({ user, onLogout }) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -41,11 +41,11 @@ const Header = ({ user, onLogout }) => {
   const getUserTypeBadge = (userType) => {
     switch (userType) {
       case 'franchise':
-        return { icon: '🏢', label: 'Franchise' };
+        return { icon: <Users size={16} />, label: 'Franchise' };
       case 'customer':
-        return { icon: '👤', label: 'Customer' };
+        return { icon: <Users size={16} />, label: 'Customer' };
       default:
-        return { icon: '👥', label: 'Guest' };
+        return { icon: <Users size={16} />, label: 'Guest' };
     }
   };
 

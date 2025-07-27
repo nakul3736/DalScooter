@@ -1,10 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Edit, Trash2, AlertCircle, CheckCircle, Battery, MapPin, Clock } from 'lucide-react';
+import { Plus, Edit, Trash2, AlertCircle, CheckCircle, Battery, MapPin, Clock, Bike } from 'lucide-react';
 import BikeFormModal from './BikeFormModal';
 import ConfirmationModal from './ConfirmationModal';
-import { getFranchiseBikes, createBike, updateBike, deleteBike, testApiConnection, debugUserAuth, testBikeAuthorization, debugAmplifyConfig } from '../../services/apiService';
-
-const isDevelopment = process.env.NODE_ENV === 'development';
+import { getFranchiseBikes, createBike, updateBike, deleteBike } from '../../services/apiService';
 
 const BikeManagement = ({ user }) => {
   const [bikes, setBikes] = useState([]);
@@ -32,14 +30,7 @@ const BikeManagement = ({ user }) => {
       const bikesData = response.bikes || response || [];
       setBikes(bikesData);
       
-      if (response.message && response.message.includes('Mock data')) {
-        setMessage({ 
-          type: 'warning', 
-          text: 'Development mode: API not accessible, showing demo data. Check console for details.' 
-        });
-      } else {
         setMessage({ type: 'success', text: 'Bikes loaded successfully!' });
-      }
     } catch (error) {
       console.error('Error loading bikes:', error);
       
@@ -59,12 +50,9 @@ const BikeManagement = ({ user }) => {
       } else if (error.message.includes('HTTP 404')) {
         console.log('Endpoint not found: Using demo data');
         loadDemoBikes('API endpoint not found: Check if Lambda functions are deployed correctly.');
-      } else if (isDevelopment) {
-        console.log('Development mode: Using demo data for unknown error');
-        loadDemoBikes('Development mode: API connection failed, showing demo data.');
       } else {
-        console.log('Production error: Using demo data');
-        loadDemoBikes('Unable to connect to API. Please contact support.');
+        console.log('Production error: Unable to load bikes');
+        setMessage({ type: 'error', text: 'Unable to connect to API. Please contact support.' });
       }
     } finally {
       setIsLoading(false);
@@ -100,16 +88,7 @@ const BikeManagement = ({ user }) => {
       setIsSubmitting(true);
       
       if (editingBike) {
-        // Update existing bike
-        if (process.env.NODE_ENV === 'development' && editingBike.bikeId.startsWith('demo-')) {
-          // Demo mode update
-          setBikes(prev => prev.map(bike => 
-            bike.bikeId === editingBike.bikeId 
-              ? { ...bike, ...bikeData, updatedAt: new Date().toISOString() }
-              : bike
-          ));
-          setMessage({ type: 'success', text: 'Demo: Bike updated successfully!' });
-        } else {
+
           const response = await updateBike(editingBike.bikeId, bikeData);
           setBikes(prev => prev.map(bike => 
             bike.bikeId === editingBike.bikeId 
@@ -117,28 +96,14 @@ const BikeManagement = ({ user }) => {
               : bike
           ));
           setMessage({ type: 'success', text: 'Bike updated successfully!' });
-        }
+        
       } else {
-        // Create new bike
-        if (process.env.NODE_ENV === 'development') {
-          // Demo mode create
-          const newBike = {
-            bikeId: `demo-${Date.now()}`,
-            ...bikeData,
-            status: 'available',
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString()
-          };
-          setBikes(prev => [newBike, ...prev]);
-          setMessage({ type: 'success', text: 'Demo: Bike created successfully!' });
-        } 
-        else {
 
           console.log('Creating bike with data:', bikeData);
           const response = await createBike(bikeData);
           setBikes(prev => [response.bike, ...prev]);
           setMessage({ type: 'success', text: 'Bike created successfully!' });
-        }
+        
       }
       
       setIsFormModalOpen(false);
@@ -158,15 +123,9 @@ const BikeManagement = ({ user }) => {
     try {
       setIsSubmitting(true);
       
-      if (process.env.NODE_ENV === 'development' && deletingBike.bikeId.startsWith('demo-')) {
-        // Demo mode delete
-        setBikes(prev => prev.filter(bike => bike.bikeId !== deletingBike.bikeId));
-        setMessage({ type: 'success', text: 'Demo: Bike deleted successfully!' });
-      } else {
         await deleteBike(deletingBike.bikeId);
         setBikes(prev => prev.filter(bike => bike.bikeId !== deletingBike.bikeId));
         setMessage({ type: 'success', text: 'Bike deleted successfully!' });
-      }
       
       setIsConfirmModalOpen(false);
       setDeletingBike(null);
@@ -193,11 +152,11 @@ const BikeManagement = ({ user }) => {
 
   const getVehicleIcon = (type) => {
     switch (type) {
-      case 'gyroscooter': return '🛴';
-      case 'ebike': return '🚲';
-      case 'segway': return '🛹';
-      case 'scooter': return '🛵';
-      default: return '🚗';
+      case 'gyroscooter': return <Bike className="text-purple-400" size={24} />;
+      case 'ebike': return <Bike className="text-blue-400" size={24} />;
+      case 'segway': return <Bike className="text-green-400" size={24} />;
+      case 'scooter': return <Bike className="text-orange-400" size={24} />;
+      default: return <Bike className="text-gray-400" size={24} />;
     }
   };
 
@@ -220,44 +179,6 @@ const BikeManagement = ({ user }) => {
           <p className="text-gray-400">Manage your fleet of bikes</p>
         </div>
         <div className="flex items-center space-x-3">
-          {isDevelopment && (
-            <>
-              <button
-                onClick={async () => {
-                  setMessage({ type: 'info', text: 'Testing API connection...' });
-                  const result = await testApiConnection();
-                  setMessage({ 
-                    type: result.success ? 'success' : 'warning', 
-                    text: result.message 
-                  });
-                }}
-                className="bg-gradient-to-r from-blue-600 to-purple-600 px-4 py-3 rounded-xl font-semibold hover:from-blue-700 hover:to-purple-700 transition-all duration-300 text-white flex items-center space-x-2"
-              >
-                <AlertCircle size={16} />
-                <span>Test API</span>
-              </button>
-              <button
-                onClick={async () => {
-                  setMessage({ type: 'info', text: 'Testing authorization...' });
-                  
-                  // First debug the config
-                  const configDebug = debugAmplifyConfig();
-                  console.log('🔧 Config debug result:', configDebug);
-                  
-                  const result = await testBikeAuthorization();
-                  setMessage({ 
-                    type: result.success ? 'success' : 'error', 
-                    text: result.message 
-                  });
-                  console.log('Full authorization test result:', result);
-                }}
-                className="bg-gradient-to-r from-orange-600 to-red-600 px-4 py-3 rounded-xl font-semibold hover:from-orange-700 hover:to-red-700 transition-all duration-300 text-white flex items-center space-x-2"
-              >
-                <CheckCircle size={16} />
-                <span>Test Auth</span>
-              </button>
-            </>
-          )}
           <button
             onClick={handleCreateBike}
             className="bg-gradient-to-r from-green-600 to-teal-600 px-6 py-3 rounded-xl font-semibold hover:from-green-700 hover:to-teal-700 transition-all duration-300 text-white flex items-center space-x-2"
@@ -299,7 +220,7 @@ const BikeManagement = ({ user }) => {
           </div>
         ) : bikes.length === 0 ? (
           <div className="text-center py-12">
-            <div className="text-6xl mb-4">🚲</div>
+            <Bike size={48} className="text-gray-400 mx-auto mb-4" />
             <h3 className="text-xl font-semibold text-white mb-2">No bikes yet</h3>
             <p className="text-gray-400 mb-6">Start building your fleet by adding your first bike</p>
             <button
@@ -333,7 +254,7 @@ const BikeManagement = ({ user }) => {
                     <tr key={bike.bikeId} className="border-b border-slate-600/20 hover:bg-slate-700/20">
                       <td className="p-4">
                         <div className="flex items-center space-x-3">
-                          <div className="text-2xl">{getVehicleIcon(bike.type)}</div>
+                          <div className="flex items-center justify-center">{getVehicleIcon(bike.type)}</div>
                           <div>
                             <div className="font-medium text-white">{bike.name}</div>
                             <div className="text-sm text-gray-400 capitalize">{bike.type}</div>
