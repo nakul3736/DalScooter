@@ -1,117 +1,124 @@
 import React, { useState, useEffect } from 'react';
-import { Search, Filter, MapPin, Battery, Clock, Star, Heart, ChevronRight } from 'lucide-react';
+import { Search, Filter, MapPin, Clock, Heart, ChevronRight, Calendar, AlertCircle } from 'lucide-react';
+import { getAllBikes, createBooking, getUserBookings, cancelBooking } from '../services/apiService';
+import { getCurrentUser } from 'aws-amplify/auth';
 
 const ScooterCatalog = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedType, setSelectedType] = useState('all');
-  const [sortBy, setSortBy] = useState('price');
+  const [sortBy, setSortBy] = useState('name');
   const [favorites, setFavorites] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [vehicles, setVehicles] = useState([]);
+  const [userBookings, setUserBookings] = useState([]);
+  const [user, setUser] = useState(null);
+  const [showBookingModal, setShowBookingModal] = useState(false);
+  const [selectedVehicle, setSelectedVehicle] = useState(null);
+  const [bookingForm, setBookingForm] = useState({
+    startDate: '',
+    endDate: ''
+  });
+  const [message, setMessage] = useState({ type: '', text: '' });
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const scooterTypes = [
     { id: 'all', name: 'All Vehicles', icon: '🚀' },
     { id: 'gyroscooter', name: 'Gyroscooter', icon: '🛴' },
     { id: 'ebike', name: 'eBike', icon: '🚲' },
-    { id: 'segway', name: 'Segway', icon: '🛹' }
-  ];
-
-  const vehicles = [
-    {
-      id: 1,
-      name: 'Urban Glider Pro',
-      type: 'gyroscooter',
-      price: 15,
-      rating: 4.8,
-      reviews: 234,
-      battery: 85,
-      range: 30,
-      location: 'Downtown',
-      image: '🛴',
-      features: ['Self-balancing', 'LED lights', 'Bluetooth speaker'],
-      available: true,
-      description: 'Premium gyroscooter perfect for city commuting'
-    },
-    {
-      id: 2,
-      name: 'EcoRide Electric',
-      type: 'ebike',
-      price: 12,
-      rating: 4.9,
-      reviews: 189,
-      battery: 92,
-      range: 45,
-      location: 'University Area',
-      image: '🚲',
-      features: ['GPS tracking', 'Phone charging', 'Cargo basket'],
-      available: true,
-      description: 'Eco-friendly electric bike with extended range'
-    },
-    {
-      id: 3,
-      name: 'Segway Elite',
-      type: 'segway',
-      price: 20,
-      rating: 4.7,
-      reviews: 156,
-      battery: 78,
-      range: 25,
-      location: 'Tourist District',
-      image: '🛹',
-      features: ['App control', 'Premium comfort', 'Anti-theft'],
-      available: false,
-      description: 'Luxury Segway for premium riding experience'
-    },
-    {
-      id: 4,
-      name: 'Swift Scooter',
-      type: 'gyroscooter',
-      price: 13,
-      rating: 4.6,
-      reviews: 298,
-      battery: 65,
-      range: 28,
-      location: 'Shopping Mall',
-      image: '🛴',
-      features: ['Foldable', 'Lightweight', 'Quick charge'],
-      available: true,
-      description: 'Compact and portable for easy transport'
-    },
-    {
-      id: 5,
-      name: 'PowerBike Max',
-      type: 'ebike',
-      price: 18,
-      rating: 4.8,
-      reviews: 167,
-      battery: 88,
-      range: 50,
-      location: 'Business District',
-      image: '🚲',
-      features: ['High power', 'All-terrain', 'Digital display'],
-      available: true,
-      description: 'High-performance bike for any terrain'
-    },
-    {
-      id: 6,
-      name: 'Glide Master',
-      type: 'segway',
-      price: 22,
-      rating: 4.9,
-      reviews: 143,
-      battery: 95,
-      range: 30,
-      location: 'Waterfront',
-      image: '🛹',
-      features: ['Smart balance', 'LED display', 'Music sync'],
-      available: true,
-      description: 'Advanced Segway with smart features'
-    }
+    { id: 'segway', name: 'Segway', icon: '🛹' },
+    { id: 'scooter', name: 'Electric Scooter', icon: '🛵' }
   ];
 
   useEffect(() => {
-    // Simulate loading
-    setTimeout(() => setIsLoading(false), 1500);
+    loadData();
   }, []);
+
+  const loadData = async () => {
+    try {
+      setIsLoading(true);
+      
+      try {
+        const currentUser = await getCurrentUser();
+        setUser(currentUser);
+        
+        await loadUserBookings();
+      } catch (authError) {
+        
+        console.log('User not authenticated');
+      }
+      
+      await loadVehicles();
+      
+    } catch (error) {
+      console.error('Error loading data:', error);
+      setMessage({ type: 'error', text: 'Failed to load vehicles. Please try again.' });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const loadVehicles = async () => {
+    try {
+      const response = await getAllBikes();
+      const bikesData = response.bikes || response.vehicles || response;
+      
+      let allBookings = [];
+      try {
+        const bookingsResponse = await getUserBookings();
+        allBookings = bookingsResponse.bookings || bookingsResponse || [];
+      } catch (error) {
+        console.log('Could not load bookings for filtering:', error);
+      }
+      
+      const bookedBikeIds = allBookings
+        .filter(booking => booking.status === 'active' || booking.status === 'pending')
+        .map(booking => booking.bikeId);
+      
+      const transformedVehicles = bikesData
+        .filter(bike => !bookedBikeIds.includes(bike.bikeId))
+        .map(bike => ({
+          id: bike.bikeId,
+          name: bike.name,
+          type: bike.type,
+          price: parseFloat(bike.pricePerHour || 0),
+          location: bike.location || 'Location not specified',
+          image: getVehicleEmoji(bike.type),
+          available: bike.status === 'available',
+          description: bike.description || `${bike.name} - ${bike.type}`,
+          bikeData: bike
+        }));
+      
+      setVehicles(transformedVehicles);
+    } catch (error) {
+      console.error('Error loading vehicles:', error);
+      setVehicles([]);
+      setMessage({ type: 'error', text: 'No vehicles available at the moment.' });
+    }
+  };
+
+  const loadUserBookings = async () => {
+    try {
+      const response = await getUserBookings();
+      
+      const bookingsData = response.bookings || response || [];
+      setUserBookings(bookingsData);
+    } catch (error) {
+      console.error('Error loading user bookings:', error);
+      
+      setUserBookings([]);
+      
+    }
+  };
+
+  const getVehicleEmoji = (type) => {
+    switch (type) {
+      case 'gyroscooter': return '🛴';
+      case 'ebike': return '🚲';
+      case 'segway': return '🛹';
+      case 'scooter': return '🛵';
+      default: return '🚀';
+    }
+  };
 
   const filteredVehicles = vehicles
     .filter(vehicle => {
@@ -124,10 +131,10 @@ const ScooterCatalog = () => {
       switch (sortBy) {
         case 'price':
           return a.price - b.price;
-        case 'rating':
-          return b.rating - a.rating;
-        case 'battery':
-          return b.battery - a.battery;
+        case 'name':
+          return a.name.localeCompare(b.name);
+        case 'type':
+          return a.type.localeCompare(b.type);
         default:
           return 0;
       }
@@ -141,14 +148,97 @@ const ScooterCatalog = () => {
     );
   };
 
+  const handleBookVehicle = (vehicle) => {
+    if (!user) {
+      setMessage({ type: 'error', text: 'Please log in to book a vehicle.' });
+      return;
+    }
+    setSelectedVehicle(vehicle);
+    setShowBookingModal(true);
+    setBookingForm({ startDate: '', endDate: '' });
+  };
+
+  const handleBookingSubmit = async () => {
+    if (!bookingForm.startDate || !bookingForm.endDate) {
+      setMessage({ type: 'error', text: 'Please select both start and end dates.' });
+      return;
+    }
+
+    const startDate = new Date(bookingForm.startDate);
+    const endDate = new Date(bookingForm.endDate);
+    const now = new Date();
+
+    if (startDate <= now) {
+      setMessage({ type: 'error', text: 'Start date must be in the future.' });
+      return;
+    }
+
+    if (endDate <= startDate) {
+      setMessage({ type: 'error', text: 'End date must be after start date.' });
+      return;
+    }
+
+    try {
+      setIsSubmitting(true);
+      
+      const bookingData = {
+        bikeId: selectedVehicle.id,
+        startDate: startDate.toISOString(),
+        endDate: endDate.toISOString()
+      };
+
+      await createBooking(bookingData);
+      
+      setMessage({ type: 'success', text: 'Booking request submitted successfully! You will receive a confirmation shortly.' });
+      setShowBookingModal(false);
+      setSelectedVehicle(null);
+      
+      await loadVehicles();
+      
+      if (user) {
+        await loadUserBookings();
+      }
+      
+    } catch (error) {
+      console.error('Error creating booking:', error);
+      setMessage({ type: 'error', text: 'Failed to create booking. Please try again.' });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleCancelBooking = async (bookingId) => {
+    try {
+      await cancelBooking(bookingId);
+      setMessage({ type: 'success', text: 'Booking cancelled successfully.' });
+      
+      await loadUserBookings();
+      await loadVehicles();
+      
+    } catch (error) {
+      console.error('Error cancelling booking:', error);
+      setMessage({ type: 'error', text: 'Failed to cancel booking. Please try again.' });
+    }
+  };
+
   const getTypeColor = (type) => {
     switch (type) {
       case 'gyroscooter': return 'from-purple-500 to-pink-500';
       case 'ebike': return 'from-blue-500 to-cyan-500';
       case 'segway': return 'from-green-500 to-teal-500';
+      case 'scooter': return 'from-orange-500 to-red-500';
       default: return 'from-gray-500 to-gray-600';
     }
   };
+
+  useEffect(() => {
+    if (message.text) {
+      const timer = setTimeout(() => {
+        setMessage({ type: '', text: '' });
+      }, 5000);
+      return () => clearTimeout(timer);
+    }
+  }, [message]);
 
   if (isLoading) {
     return (
@@ -164,6 +254,19 @@ const ScooterCatalog = () => {
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 pt-24 pb-12">
       <div className="container mx-auto px-6 lg:px-8">
+        {/* Message Display */}
+        {message.text && (
+          <div className={`fixed top-24 left-1/2 transform -translate-x-1/2 z-50 px-6 py-3 rounded-lg shadow-lg ${
+            message.type === 'success' ? 'bg-green-600 text-white' : 
+            message.type === 'error' ? 'bg-red-600 text-white' : 
+            'bg-yellow-600 text-black'
+          }`}>
+            <div className="flex items-center space-x-2">
+              {message.type === 'error' && <AlertCircle size={20} />}
+              <span>{message.text}</span>
+            </div>
+          </div>
+        )}
         {/* Header */}
         <div className="text-center mb-12">
           <h1 className="text-4xl lg:text-5xl font-bold text-white mb-6">
@@ -216,8 +319,8 @@ const ScooterCatalog = () => {
                   className="w-full px-4 py-3 bg-slate-800/50 border border-slate-600 rounded-xl focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all duration-300 text-white appearance-none"
                 >
                   <option value="price" className="bg-slate-800">Sort by Price</option>
-                  <option value="rating" className="bg-slate-800">Sort by Rating</option>
-                  <option value="battery" className="bg-slate-800">Sort by Battery</option>
+                  <option value="name" className="bg-slate-800">Sort by Name</option>
+                  <option value="type" className="bg-slate-800">Sort by Type</option>
                 </select>
               </div>
             </div>
@@ -266,56 +369,34 @@ const ScooterCatalog = () => {
                 <h3 className="text-xl font-bold text-white mb-2">{vehicle.name}</h3>
                 <p className="text-gray-400 text-sm mb-4">{vehicle.description}</p>
                 
-                {/* Price & Rating */}
+                {/* Price */}
                 <div className="flex items-center justify-between mb-4">
                   <div className="text-2xl font-bold text-purple-400">
                     ${vehicle.price}/hour
                   </div>
                   <div className="flex items-center space-x-1">
-                    <Star className="text-yellow-400 fill-current" size={16} />
-                    <span className="text-white font-medium">{vehicle.rating}</span>
-                    <span className="text-gray-400 text-sm">({vehicle.reviews})</span>
+                    <span className={`px-2 py-1 rounded-full text-xs font-medium ${
+                      vehicle.available 
+                        ? 'bg-green-500/20 text-green-400' 
+                        : 'bg-red-500/20 text-red-400'
+                    }`}>
+                      {vehicle.available ? 'Available' : 'Not Available'}
+                    </span>
                   </div>
                 </div>
 
-                {/* Stats */}
-                <div className="grid grid-cols-3 gap-4 mb-4">
-                  <div className="text-center">
-                    <Battery className="text-green-400 mx-auto mb-1" size={16} />
-                    <div className="text-sm font-medium text-white">{vehicle.battery}%</div>
-                    <div className="text-xs text-gray-400">Battery</div>
-                  </div>
-                  
-                  <div className="text-center">
-                    <Clock className="text-blue-400 mx-auto mb-1" size={16} />
-                    <div className="text-sm font-medium text-white">{vehicle.range}km</div>
-                    <div className="text-xs text-gray-400">Range</div>
-                  </div>
-                  
-                  <div className="text-center">
-                    <MapPin className="text-purple-400 mx-auto mb-1" size={16} />
-                    <div className="text-sm font-medium text-white">{vehicle.location}</div>
-                    <div className="text-xs text-gray-400">Location</div>
-                  </div>
-                </div>
-
-                {/* Features */}
+                {/* Vehicle Info */}
                 <div className="mb-4">
-                  <h4 className="text-sm font-medium text-gray-300 mb-2">Features:</h4>
-                  <div className="flex flex-wrap gap-2">
-                    {vehicle.features.map((feature, index) => (
-                      <span
-                        key={index}
-                        className="px-2 py-1 bg-slate-700/50 text-xs text-gray-300 rounded-lg"
-                      >
-                        {feature}
-                      </span>
-                    ))}
+                  <div className="text-center p-4 bg-slate-700/30 rounded-lg">
+                    <MapPin className="text-purple-400 mx-auto mb-2" size={20} />
+                    <div className="text-sm font-medium text-white">{vehicle.location}</div>
+                    <div className="text-xs text-gray-400 capitalize">{vehicle.type}</div>
                   </div>
                 </div>
 
-                {/* Book Button */}
+                {/* Booking Action */}
                 <button
+                  onClick={() => handleBookVehicle(vehicle)}
                   disabled={!vehicle.available}
                   className={`w-full py-3 rounded-xl font-semibold transition-all duration-300 transform hover:scale-105 flex items-center justify-center ${
                     vehicle.available
@@ -360,6 +441,132 @@ const ScooterCatalog = () => {
           </div>
         </div>
       </div>
+
+      {/* Booking Modal */}
+      {showBookingModal && selectedVehicle && (
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-gradient-to-r from-slate-800/95 to-slate-700/95 backdrop-blur-sm rounded-2xl border border-slate-600/20 w-full max-w-md">
+            {/* Header */}
+            <div className="flex items-center justify-between p-6 border-b border-slate-600/20">
+              <h2 className="text-xl font-bold text-white">Book {selectedVehicle.name}</h2>
+              <button
+                onClick={() => setShowBookingModal(false)}
+                disabled={isSubmitting}
+                className="p-2 hover:bg-slate-600/20 rounded-lg transition-colors disabled:opacity-50"
+              >
+                <span className="text-gray-400 text-xl">×</span>
+              </button>
+            </div>
+
+            {/* Content */}
+            <div className="p-6 space-y-4">
+              {/* Vehicle Info */}
+              <div className="flex items-center space-x-4 p-4 bg-slate-700/30 rounded-lg">
+                <div className={`w-12 h-12 bg-gradient-to-r ${getTypeColor(selectedVehicle.type)} rounded-xl flex items-center justify-center text-2xl`}>
+                  {selectedVehicle.image}
+                </div>
+                <div>
+                  <div className="text-white font-medium">{selectedVehicle.name}</div>
+                  <div className="text-gray-400 text-sm">${selectedVehicle.price}/hour • {selectedVehicle.location}</div>
+                </div>
+              </div>
+
+              {/* Date Selection */}
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-gray-300 text-sm font-medium mb-2">
+                    Start Date & Time *
+                  </label>
+                  <input
+                    type="datetime-local"
+                    value={bookingForm.startDate}
+                    onChange={(e) => setBookingForm(prev => ({ ...prev, startDate: e.target.value }))}
+                    disabled={isSubmitting}
+                    min={new Date().toISOString().slice(0, 16)}
+                    className="w-full px-4 py-3 bg-slate-700/50 border border-slate-600 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-purple-500 disabled:opacity-50"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-gray-300 text-sm font-medium mb-2">
+                    End Date & Time *
+                  </label>
+                  <input
+                    type="datetime-local"
+                    value={bookingForm.endDate}
+                    onChange={(e) => setBookingForm(prev => ({ ...prev, endDate: e.target.value }))}
+                    disabled={isSubmitting}
+                    min={bookingForm.startDate || new Date().toISOString().slice(0, 16)}
+                    className="w-full px-4 py-3 bg-slate-700/50 border border-slate-600 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-purple-500 disabled:opacity-50"
+                  />
+                </div>
+              </div>
+
+              {/* Estimated Cost */}
+              {bookingForm.startDate && bookingForm.endDate && (
+                <div className="p-4 bg-purple-500/10 border border-purple-500/20 rounded-lg">
+                  <div className="flex justify-between items-center">
+                    <span className="text-gray-300">Estimated Duration:</span>
+                    <span className="text-white font-medium">
+                      {(() => {
+                        const start = new Date(bookingForm.startDate);
+                        const end = new Date(bookingForm.endDate);
+                        const hours = Math.max(0, (end - start) / (1000 * 60 * 60));
+                        return `${hours.toFixed(1)} hours`;
+                      })()}
+                    </span>
+                  </div>
+                  <div className="flex justify-between items-center mt-2">
+                    <span className="text-gray-300">Estimated Cost:</span>
+                    <span className="text-purple-400 font-bold">
+                      $
+                      {(() => {
+                        const start = new Date(bookingForm.startDate);
+                        const end = new Date(bookingForm.endDate);
+                        const hours = Math.max(0, (end - start) / (1000 * 60 * 60));
+                        return (hours * selectedVehicle.price).toFixed(2);
+                      })()}
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              {/* Action Buttons */}
+              <div className="flex space-x-3 pt-4">
+                <button
+                  onClick={() => setShowBookingModal(false)}
+                  disabled={isSubmitting}
+                  className="flex-1 px-4 py-3 border border-slate-600 text-gray-300 rounded-xl hover:bg-slate-600/20 transition-colors disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleBookingSubmit}
+                  disabled={isSubmitting || !bookingForm.startDate || !bookingForm.endDate}
+                  className="flex-1 bg-gradient-to-r from-purple-600 to-pink-600 px-4 py-3 rounded-xl font-semibold hover:from-purple-700 hover:to-pink-700 transition-all duration-300 text-white disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center space-x-2"
+                >
+                  {isSubmitting ? (
+                    <>
+                      <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                      <span>Booking...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Calendar size={16} />
+                      <span>Confirm Booking</span>
+                    </>
+                  )}
+                </button>
+              </div>
+
+              {/* Info Note */}
+              <div className="text-xs text-gray-400 text-center">
+                Your booking will be reviewed and confirmed within a few minutes.
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

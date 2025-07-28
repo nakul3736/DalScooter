@@ -72,7 +72,7 @@ const makeRequest = async (url, options = {}) => {
  */
 export const getVehicles = async (filters = {}) => {
   const queryParams = new URLSearchParams(filters).toString();
-  const url = `/vehicles${queryParams ? `?${queryParams}` : ''}`;
+  const url = `/bikes${queryParams ? `?${queryParams}` : ''}`;
   return makeRequest(url);
 };
 
@@ -94,9 +94,23 @@ export const checkVehicleAvailability = async (vehicleId, startTime, endTime) =>
 };
 
 /**
- * Get franchise bikes
+ * Get franchise bikes (for franchise owners)
  */
 export const getFranchiseBikes = async (filters = {}) => {
+  try {
+    const queryParams = new URLSearchParams(filters).toString();
+    const url = `/bikes${queryParams ? `?${queryParams}` : ''}`;
+    return await makeRequest(url);
+  } catch (error) {
+    console.error('Error loading bikes:', error);
+    throw error;
+  }
+};
+
+/**
+ * Get all available bikes (for customers)
+ */
+export const getAllBikes = async (filters = {}) => {
   try {
     const queryParams = new URLSearchParams(filters).toString();
     const url = `/bikes${queryParams ? `?${queryParams}` : ''}`;
@@ -161,8 +175,13 @@ export const createBooking = async (bookingData) => {
  * Get user bookings
  */
 export const getUserBookings = async (status = null) => {
-  const url = status ? `/bookings?status=${status}` : '/bookings';
-  return makeRequest(url);
+  try {
+    const url = status ? `/bookings?status=${status}` : '/bookings';
+    return await makeRequest(url);
+  } catch (error) {
+    console.warn('getUserBookings endpoint not available:', error.message);
+    return { bookings: [] };
+  }
 };
 
 /**
@@ -176,8 +195,8 @@ export const getBookingByReference = async (referenceCode) => {
  * Cancel booking
  */
 export const cancelBooking = async (bookingId) => {
-  return makeRequest(`/bookings/${bookingId}/cancel`, {
-    method: 'POST',
+  return makeRequest(`/bookings/${bookingId}`, {
+    method: 'DELETE',
   });
 };
 

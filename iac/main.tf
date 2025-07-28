@@ -8,7 +8,6 @@ provider "google" {
   region  = var.gcp_region
   credentials = file("../gcp-service-account-key.json")
 }
-
 data "aws_secretsmanager_secret" "gcp_credentials" {
   name = var.secrets_manager_name
 }
@@ -41,7 +40,6 @@ module "dialogflow" {
   suffix         = var.resource_suffix
   webhook_url    = "https://dummy-webhook-url.com"
 }
-
 module "lambda_dialogflow_webhook" {
   source              = "./lambda_functions/dialogflow_webhook"
   suffix              = var.resource_suffix
@@ -151,7 +149,8 @@ module "api_gateway" {
     module.lambda_delete_bike,
     module.lambda_book_bike,
     module.lambda_cancel_booking,
-    module.lambda_dialogflow_webhook
+    module.lambda_dialogflow_webhook,
+    module.lambda_frontend_chatbot
   ]
 }
 
@@ -203,6 +202,15 @@ output "invoke_url" {
   value = module.api_gateway.invoke_url
 }
 
+output "cognito_config" {
+  value = {
+    user_pool_id = module.cognito.user_pool_id
+    user_pool_client_id = module.cognito.user_pool_client_id
+    region = var.aws_region
+  }
+  description = "Cognito configuration for frontend"
+}
+
 output "lambda_functions" {
   value = {
     create_bike = module.lambda_create_bike.lambda_arn
@@ -224,7 +232,6 @@ output "dialogflow_cx_agent" {
   }
   description = "DialogFlow CX Agent information for frontend integration"
 }
-
 output "gcp_project_id" {
   value = var.gcp_project_id
   description = "GCP Project ID for DialogFlow CX integration"

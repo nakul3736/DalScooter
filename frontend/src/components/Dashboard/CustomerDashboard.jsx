@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Calendar, MapPin, Clock, Battery, Star, ChevronRight, Activity, CreditCard, Bell, TrendingUp } from 'lucide-react';
+import { Calendar, MapPin, Clock, Battery, Star, ChevronRight, Activity, CreditCard, Bell, TrendingUp, AlertCircle, CheckCircle } from 'lucide-react';
 import { getUserBookings, getNotifications } from '../../services/apiService';
 
 const CustomerDashboard = ({ user }) => {
@@ -9,9 +9,17 @@ const CustomerDashboard = ({ user }) => {
   const [stats, setStats] = useState({});
   const [notifications, setNotifications] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [message, setMessage] = useState({ type: '', text: '' });
 
   useEffect(() => {
     loadDashboardData();
+    
+    const interval = setInterval(() => {
+      console.log('Auto-refreshing dashboard to check for expired bookings...');
+      loadDashboardData();
+    }, 120000);
+    
+    return () => clearInterval(interval);
   }, []);
 
   const loadDashboardData = async () => {
@@ -19,53 +27,100 @@ const CustomerDashboard = ({ user }) => {
       setIsLoading(true);
       
       // Load user bookings
-      const bookings = await getUserBookings();
+      const bookingsResponse = await getUserBookings();
+      const bookings = bookingsResponse.bookings || bookingsResponse || [];
+      console.log('Dashboard - Loaded bookings:', bookings);
+      
       const activeBookings = bookings.filter(booking => 
-        booking.status === 'active' || booking.status === 'upcoming'
+        booking.status === 'active' || booking.status === 'pending'
       );
       setActiveBookings(activeBookings);
       
-      // Load notifications
-      const userNotifications = await getNotifications();
-      setNotifications(userNotifications);
+      try {
+        const userNotifications = await getNotifications();
+        setNotifications(userNotifications || []);
+      } catch (error) {
+        console.log('Notifications not available:', error);
+        setNotifications([]);
+      }
       
       // Calculate stats from bookings
       const completedBookings = bookings.filter(b => b.status === 'completed');
       const stats = {
         totalTrips: completedBookings.length,
-        totalDistance: completedBookings.reduce((sum, b) => sum + (b.distance || 0), 0),
-        totalSavings: completedBookings.reduce((sum, b) => sum + (b.savings || 5), 0),
-        favoriteVehicle: 'Electric Scooter'
+        totalDistance: completedBookings.reduce((sum, b) => sum + (parseFloat(b.durationHours) || 0), 0),
+        totalSpent: completedBookings.reduce((sum, b) => sum + (parseFloat(b.totalCost) || 0), 0),
+        favoriteVehicle: getMostUsedVehicleType(completedBookings)
       };
       setStats(stats);
       
       // Generate recent activity from bookings
-      const recentActivity = completedBookings
+      const recentActivity = bookings
         .slice(0, 5)
         .map((booking, index) => ({
           id: index + 1,
-          type: 'booking_completed',
-          title: 'Trip completed',
-          description: `${booking.vehicleName || 'Vehicle'} - ${booking.location || 'Unknown location'}`,
-          time: formatTimeAgo(booking.endTime),
-          icon: '✅'
+          type: getActivityType(booking.status),
+          title: getActivityTitle(booking.status),
+          description: `${booking.bike?.name || 'Vehicle'} - ${booking.bike?.location || 'Unknown location'}`,
+          time: formatTimeAgo(booking.createdAt),
+          icon: getActivityIcon(booking.status)
         }));
       setRecentActivity(recentActivity);
       
     } catch (error) {
       console.error('Error loading dashboard data:', error);
+      setMessage({ type: 'error', text: 'Failed to load dashboard data. Please try again.' });
       // Set empty states on error
       setActiveBookings([]);
-      setNotifications([]);
       setStats({
         totalTrips: 0,
         totalDistance: 0,
-        totalSavings: 0,
+        totalSpent: 0,
         favoriteVehicle: 'None'
       });
       setRecentActivity([]);
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const getMostUsedVehicleType = (bookings) => {
+    if (bookings.length === 0) return 'None';
+    const typeCounts = {};
+    bookings.forEach(booking => {
+      const type = booking.bike?.type || 'Unknown';
+      typeCounts[type] = (typeCounts[type] || 0) + 1;
+    });
+    return Object.keys(typeCounts).reduce((a, b) => typeCounts[a] > typeCounts[b] ? a : b);
+  };
+
+  const getActivityType = (status) => {
+    switch (status) {
+      case 'completed': return 'booking_completed';
+      case 'active': return 'booking_active';
+      case 'pending': return 'booking_pending';
+      case 'cancelled': return 'booking_cancelled';
+      default: return 'booking_other';
+    }
+  };
+
+  const getActivityTitle = (status) => {
+    switch (status) {
+      case 'completed': return 'Trip completed';
+      case 'active': return 'Trip in progress';
+      case 'pending': return 'Booking pending';
+      case 'cancelled': return 'Booking cancelled';
+      default: return 'Booking updated';
+    }
+  };
+
+  const getActivityIcon = (status) => {
+    switch (status) {
+      case 'completed': return;
+      case 'active': return;
+      case 'pending': return;
+      case 'cancelled': return;
+      default: return;
     }
   };
 
@@ -80,26 +135,43 @@ const CustomerDashboard = ({ user }) => {
     return `${Math.floor(diffInHours / 24)} days ago`;
   };
 
+  const getStatusColor = (status) => {
+    switch (status) {
+      case 'active': return 'bg-green-500/20 text-green-400 border-green-500/30';
+      case 'pending': return 'bg-yellow-500/20 text-yellow-400 border-yellow-500/30';
+      case 'completed': return 'bg-blue-500/20 text-blue-400 border-blue-500/30';
+      case 'cancelled': return 'bg-red-500/20 text-red-400 border-red-500/30';
+      default: return 'bg-gray-500/20 text-gray-400 border-gray-500/30';
+    }
+  };
+
+  const formatTime = (dateString) => {
+    if (!dateString) return 'N/A';
+    try {
+      return new Date(dateString).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    } catch (error) {
+      return 'N/A';
+    }
+  };
+
   const getVehicleColor = (type) => {
     switch (type) {
       case 'gyroscooter': return 'from-purple-500 to-pink-500';
       case 'ebike': return 'from-blue-500 to-cyan-500';
       case 'segway': return 'from-green-500 to-teal-500';
+      case 'scooter': return 'from-orange-500 to-red-500';
       default: return 'from-gray-500 to-gray-600';
     }
   };
 
-  const getStatusColor = (status) => {
-    switch (status) {
-      case 'active': return 'bg-green-500/20 text-green-400 border-green-500/30';
-      case 'upcoming': return 'bg-blue-500/20 text-blue-400 border-blue-500/30';
-      case 'completed': return 'bg-gray-500/20 text-gray-400 border-gray-500/30';
-      default: return 'bg-yellow-500/20 text-yellow-400 border-yellow-500/30';
+  const getVehicleEmoji = (type) => {
+    switch (type) {
+      case 'gyroscooter': return '🛴';
+      case 'ebike': return '🚲';
+      case 'segway': return '🛹';
+      case 'scooter': return '🛵';
+      default: return '🚀';
     }
-  };
-
-  const formatTime = (timeString) => {
-    return new Date(timeString).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   };
 
   const unreadNotifications = notifications.filter(n => !n.read).length;
@@ -127,7 +199,7 @@ const CustomerDashboard = ({ user }) => {
           <div>
             <h1 className="text-3xl lg:text-4xl font-bold text-white mb-2">
               Welcome back, <span className="bg-gradient-to-r from-purple-400 to-pink-400 bg-clip-text text-transparent">
-                {user.firstName}!
+                {user.firstName || user.username}!
               </span>
             </h1>
             <p className="text-gray-400">Here's what's happening with your rides today</p>
@@ -155,6 +227,18 @@ const CustomerDashboard = ({ user }) => {
           </div>
         </div>
 
+        {/* Message Display */}
+        {message.text && (
+          <div className={`mb-6 p-4 rounded-xl border flex items-center space-x-3 ${
+            message.type === 'success' 
+              ? 'bg-green-500/20 text-green-400 border-green-500/30' 
+              : 'bg-red-500/20 text-red-400 border-red-500/30'
+          }`}>
+            {message.type === 'success' ? <CheckCircle size={20} /> : <AlertCircle size={20} />}
+            <span>{message.text}</span>
+          </div>
+        )}
+
         {/* Stats Cards */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
           <div className="bg-gradient-to-r from-slate-800/50 to-slate-700/50 backdrop-blur-sm rounded-2xl p-6 border border-slate-600/20">
@@ -175,8 +259,8 @@ const CustomerDashboard = ({ user }) => {
               </div>
               <TrendingUp className="text-green-400" size={20} />
             </div>
-            <div className="text-2xl font-bold text-white mb-1">{stats.totalDistance} km</div>
-            <div className="text-gray-400 text-sm">Distance Traveled</div>
+            <div className="text-2xl font-bold text-white mb-1">{stats.totalDistance.toFixed(1)} hrs</div>
+            <div className="text-gray-400 text-sm">Total Time</div>
           </div>
 
           <div className="bg-gradient-to-r from-slate-800/50 to-slate-700/50 backdrop-blur-sm rounded-2xl p-6 border border-slate-600/20">
@@ -186,8 +270,8 @@ const CustomerDashboard = ({ user }) => {
               </div>
               <TrendingUp className="text-green-400" size={20} />
             </div>
-            <div className="text-2xl font-bold text-white mb-1">${stats.totalSaved}</div>
-            <div className="text-gray-400 text-sm">Money Saved</div>
+            <div className="text-2xl font-bold text-white mb-1">${stats.totalSpent.toFixed(2)}</div>
+            <div className="text-gray-400 text-sm">Total Spent</div>
           </div>
 
           <div className="bg-gradient-to-r from-slate-800/50 to-slate-700/50 backdrop-blur-sm rounded-2xl p-6 border border-slate-600/20">
@@ -216,16 +300,16 @@ const CustomerDashboard = ({ user }) => {
 
               <div className="p-6 space-y-4">
                 {activeBookings.length > 0 ? (
-                  activeBookings.map((booking) => (
-                    <div key={booking.id} className="bg-slate-700/30 rounded-xl p-4 border border-slate-600/20">
+                  activeBookings.slice(0, 3).map((booking) => (
+                    <div key={booking.bookingId} className="bg-slate-700/30 rounded-xl p-4 border border-slate-600/20">
                       <div className="flex items-center justify-between mb-4">
                         <div className="flex items-center space-x-3">
-                          <div className={`w-12 h-12 bg-gradient-to-r ${getVehicleColor(booking.vehicleType)} rounded-xl flex items-center justify-center text-xl`}>
-                            {booking.vehicleImage}
+                          <div className={`w-12 h-12 bg-gradient-to-r ${getVehicleColor(booking.bike?.type)} rounded-xl flex items-center justify-center text-xl`}>
+                            {getVehicleEmoji(booking.bike?.type)}
                           </div>
                           <div>
-                            <h3 className="font-semibold text-white">{booking.vehicleName}</h3>
-                            <p className="text-sm text-gray-400">{booking.location}</p>
+                            <h3 className="font-semibold text-white">{booking.bike?.name || 'Vehicle'}</h3>
+                            <p className="text-sm text-gray-400">{booking.bike?.location || 'Location not specified'}</p>
                           </div>
                         </div>
                         <div className={`px-3 py-1 rounded-full text-xs font-medium border ${getStatusColor(booking.status)}`}>
@@ -235,37 +319,30 @@ const CustomerDashboard = ({ user }) => {
 
                       <div className="grid grid-cols-2 gap-4 text-sm">
                         <div>
-                          <div className="text-gray-400">Time</div>
+                          <div className="text-gray-400">Start</div>
                           <div className="text-white font-medium">
-                            {formatTime(booking.startTime)} - {formatTime(booking.endTime)}
+                            {formatTime(booking.startDate)}
                           </div>
                         </div>
                         <div>
                           <div className="text-gray-400">Duration</div>
-                          <div className="text-white font-medium">{booking.duration}</div>
+                          <div className="text-white font-medium">{booking.durationHours}h</div>
                         </div>
                         <div>
                           <div className="text-gray-400">Access Code</div>
-                          <div className="text-purple-400 font-mono font-bold">{booking.accessCode}</div>
+                          <div className="text-purple-400 font-mono font-bold">{booking.accessCode || 'Pending'}</div>
                         </div>
                         <div>
-                          <div className="text-gray-400">Battery</div>
-                          <div className="text-green-400 font-medium">{booking.battery}%</div>
+                          <div className="text-gray-400">Cost</div>
+                          <div className="text-green-400 font-medium">${booking.totalCost}</div>
                         </div>
                       </div>
 
                       <div className="mt-4 pt-4 border-t border-slate-600/20 flex items-center justify-between">
                         <div className="text-lg font-bold text-white">${booking.totalCost}</div>
-                        <div className="flex space-x-2">
-                          <button className="px-4 py-2 bg-purple-600/20 text-purple-400 rounded-lg hover:bg-purple-600/30 transition-colors text-sm">
-                            View Details
-                          </button>
-                          {booking.status === 'upcoming' && (
-                            <button className="px-4 py-2 bg-red-600/20 text-red-400 rounded-lg hover:bg-red-600/30 transition-colors text-sm">
-                              Cancel
-                            </button>
-                          )}
-                        </div>
+                        <Link to="/bookings" className="px-4 py-2 bg-purple-600/20 text-purple-400 rounded-lg hover:bg-purple-600/30 transition-colors text-sm">
+                          View Details
+                        </Link>
                       </div>
                     </div>
                   ))

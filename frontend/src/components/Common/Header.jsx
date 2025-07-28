@@ -144,6 +144,17 @@ const Header = ({ user, onLogout }) => {
                         <span className="text-gray-300">Dashboard</span>
                       </Link>
                       
+                      {(user.userType === 'customer' || user.user_type === 'customer') && (
+                        <Link
+                          to="/bookings"
+                          className="flex items-center space-x-3 w-full p-3 rounded-lg hover:bg-slate-700/50 transition-colors"
+                          onClick={() => setIsProfileOpen(false)}
+                        >
+                          <Bell size={18} className="text-gray-400" />
+                          <span className="text-gray-300">My Bookings</span>
+                        </Link>
+                      )}
+                      
                       <Link
                         to="/profile"
                         className="flex items-center space-x-3 w-full p-3 rounded-lg hover:bg-slate-700/50 transition-colors"

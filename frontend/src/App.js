@@ -10,6 +10,7 @@ import Register from './components/Authentication/Register';
 import EmailVerification from './components/Authentication/EmailVerification';
 import GuestDashboard from './components/Dashboard/GuestDashboard';
 import CustomerDashboard from './components/Dashboard/CustomerDashboard';
+import CustomerBookings from './components/Dashboard/CustomerBookings';
 import FranchiseDashboard from './components/Dashboard/FranchiseDashboard';
 import ForgotPassword from './components/Authentication/ForgotPassword';
 import ResetPassword from './components/Authentication/ResetPassword';
@@ -126,6 +127,7 @@ function App() {
             <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route path="/reset-password" element={<ResetPassword />} />
             <Route path="/contact" element={<Contact />} />
+            <Route path="/bookings" element={<CustomerBookings user={user} />} />
             
             <Route 
               path="/dashboard" 
