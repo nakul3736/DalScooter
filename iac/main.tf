@@ -113,6 +113,15 @@ module "lambda_cancel_booking" {
   bookings_table_arn  = module.dynamodb.table_arns["bookings"]
 }
 
+module "lambda_get_user_bookings" {
+  source              = "./lambda_functions/get_user_bookings"
+  suffix              = var.resource_suffix
+  bikes_table_name    = module.dynamodb.table_names["bikes"]
+  bookings_table_name = module.dynamodb.table_names["bookings"]
+  bikes_table_arn     = module.dynamodb.table_arns["bikes"]
+  bookings_table_arn  = module.dynamodb.table_arns["bookings"]
+}
+
 module "lambda_frontend_chatbot" {
   source              = "./lambda_functions/frontend_chatbot"
   suffix              = var.resource_suffix
@@ -138,6 +147,7 @@ module "api_gateway" {
     cancel_booking = module.lambda_cancel_booking.lambda_arn
     frontend_chatbot = module.lambda_frontend_chatbot.lambda_arn
     dialogflow_webhook = module.lambda_dialogflow_webhook.lambda_arn
+    get_user_bookings = module.lambda_get_user_bookings.lambda_arn
   }
   stage_name = "dev"
   aws_region = var.aws_region
