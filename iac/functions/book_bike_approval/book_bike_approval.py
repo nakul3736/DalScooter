@@ -82,6 +82,8 @@ def lambda_handler(event, context):
                 price_per_hour = Decimal('0')
             total_cost = Decimal(str(duration_hours)) * price_per_hour
             access_code = ''.join(random.choices(string.ascii_uppercase + string.digits, k=6))
+            
+            # Update booking status to active
             bookings_table.update_item(
                 Key={'bookingId': booking_id},
                 UpdateExpression='SET #status = :status, accessCode = :accessCode, accessCodeExpiresAt = :expiresAt, durationHours = :durationHours, totalCost = :totalCost, updatedAt = :updatedAt',
@@ -95,6 +97,19 @@ def lambda_handler(event, context):
                     ':updatedAt': datetime.utcnow().isoformat()
                 }
             )
+            
+            # Update bike status to in-use
+            bikes_table.update_item(
+                Key={'bikeId': bike_id},
+                UpdateExpression='SET #status = :status, updatedAt = :updatedAt',
+                ExpressionAttributeNames={'#status': 'status'},
+                ExpressionAttributeValues={
+                    ':status': 'in-use',
+                    ':updatedAt': datetime.utcnow().isoformat()
+                }
+            )
+            
             print(f'Booking {booking_id} approved with access code {access_code}')
+            print(f'Bike {bike_id} status updated to in-use')
         except Exception as e:
             print(f'Error processing booking request: {str(e)}') 

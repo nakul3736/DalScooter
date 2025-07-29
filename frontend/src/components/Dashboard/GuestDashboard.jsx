@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { MapPin, Clock, Battery, Star, ChevronRight, TrendingUp, Users, Zap } from 'lucide-react';
+import { getVehicles } from '../../services/apiService';
 
 const GuestDashboard = () => {
   const [featuredVehicles, setFeaturedVehicles] = useState([]);
@@ -14,60 +15,32 @@ const GuestDashboard = () => {
     { icon: Zap, value: "24/7", label: "Support", color: "from-purple-500 to-pink-500" }
   ];
 
-  const mockFeaturedVehicles = [
-    {
-      id: 1,
-      name: 'Urban Glider Pro',
-      type: 'gyroscooter',
-      price: 15,
-      rating: 4.8,
-      battery: 85,
-      location: 'Downtown',
-      image: '🛴',
-      available: true,
-      popular: true
-    },
-    {
-      id: 2,
-      name: 'EcoRide Electric',
-      type: 'ebike',
-      price: 12,
-      rating: 4.9,
-      battery: 92,
-      location: 'University Area',
-      image: '🚲',
-      available: true,
-      popular: true
-    },
-    {
-      id: 3,
-      name: 'Glide Master',
-      type: 'segway',
-      price: 22,
-      rating: 4.9,
-      battery: 95,
-      location: 'Waterfront',
-      image: '🛹',
-      available: true,
-      popular: true
-    }
-  ];
-
-  const mockPopularLocations = [
-    { name: 'Downtown Plaza', vehicles: 12, distance: '0.5 km', type: 'Business District' },
-    { name: 'University Campus', vehicles: 8, distance: '1.2 km', type: 'Educational' },
-    { name: 'Waterfront Park', vehicles: 15, distance: '2.1 km', type: 'Recreation' },
-    { name: 'Shopping Mall', vehicles: 6, distance: '1.8 km', type: 'Commercial' }
-  ];
-
   useEffect(() => {
-    // Simulate loading
-    setTimeout(() => {
-      setFeaturedVehicles(mockFeaturedVehicles);
-      setPopularLocations(mockPopularLocations);
-      setIsLoading(false);
-    }, 1500);
+    loadFeaturedVehicles();
   }, []);
+
+  const loadFeaturedVehicles = async () => {
+    try {
+      setIsLoading(true);
+      const vehicles = await getVehicles({ featured: true, limit: 3 });
+      setFeaturedVehicles(vehicles);
+      
+      // Load popular locations
+      const locations = [
+        { name: 'Downtown Plaza', vehicles: 12, distance: '0.5 km', type: 'Business District' },
+        { name: 'University Campus', vehicles: 8, distance: '1.2 km', type: 'Educational' },
+        { name: 'Waterfront Park', vehicles: 15, distance: '2.1 km', type: 'Recreation' },
+        { name: 'Shopping Mall', vehicles: 6, distance: '1.8 km', type: 'Commercial' }
+      ];
+      setPopularLocations(locations);
+    } catch (error) {
+      console.error('Error loading featured vehicles:', error);
+      setFeaturedVehicles([]);
+      setPopularLocations([]);
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   const getTypeColor = (type) => {
     switch (type) {

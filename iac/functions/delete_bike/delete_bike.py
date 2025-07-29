@@ -10,11 +10,13 @@ bookings_table = dynamodb.Table(os.environ['BOOKINGS_TABLE'])
 def lambda_handler(event, context):
     try:
         # Extract user information from the event (assumes middleware adds this)
-        user_id = event.get('requestContext', {}).get('authorizer', {}).get('userId')
-        user_role = event.get('requestContext', {}).get('authorizer', {}).get('role')
+        user_id = event.get('requestContext', {}).get('authorizer', {}).get('claims', {}).get('sub')
+        print(user_id)
+        user_role = event.get('requestContext', {}).get('authorizer', {}).get('claims',{}).get('custom:user_type')
+        print(user_role)
         
         # Role-based access control
-        if user_role != 'franchise_owner':
+        if user_role != 'franchise':
             return {
                 'statusCode': 403,
                 'headers': {

@@ -119,8 +119,14 @@ const Login = ({ onLogin }) => {
         onLogin(completeUserData);
       }
 
+      if(completeUserData.usertupe === 'franchise') {
       // Navigate to dashboard
       navigate('/dashboard');
+      }
+      else {
+        // Navigate to user profile or home
+        navigate('/profile');
+      }
       
     } catch (error) {
       console.error('Login success handling error:', error);

@@ -36,6 +36,12 @@ locals {
       lambda_key  = "book_bike"
       resource_id = aws_api_gateway_resource.bookings.id
     }
+    "get_user_bookings" = {
+      path        = "bookings"
+      method      = "GET"
+      lambda_key  = "get_user_bookings"
+      resource_id = aws_api_gateway_resource.bookings.id
+    }
     "cancel_booking" = {
       path        = "bookings/{bookingId}"
       method      = "DELETE"
@@ -76,7 +82,7 @@ locals {
     }
     "bookings" = {
       resource_id = aws_api_gateway_resource.bookings.id
-      methods     = ["POST"]
+      methods     = ["GET", "POST"]
     }
     "booking_id" = {
       resource_id = aws_api_gateway_resource.booking_id.id

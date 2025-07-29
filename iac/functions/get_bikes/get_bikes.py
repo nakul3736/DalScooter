@@ -1,10 +1,35 @@
 import json
 import boto3
 import os
+from decimal import Decimal
 from botocore.exceptions import ClientError
 
 dynamodb = boto3.resource('dynamodb')
 bikes_table = dynamodb.Table(os.environ['BIKES_TABLE'])
+
+def decimal_default(obj):
+    """JSON serializer function that handles Decimal objects"""
+    if isinstance(obj, Decimal):
+        # Convert to float if it has decimal places, otherwise to int
+        if obj % 1 == 0:
+            return int(obj)
+        else:
+            return float(obj)
+    raise TypeError(f"Object of type {type(obj)} is not JSON serializable")
+
+def convert_decimals(obj):
+    """Recursively convert Decimal objects in nested data structures"""
+    if isinstance(obj, list):
+        return [convert_decimals(item) for item in obj]
+    elif isinstance(obj, dict):
+        return {key: convert_decimals(value) for key, value in obj.items()}
+    elif isinstance(obj, Decimal):
+        if obj % 1 == 0:
+            return int(obj)
+        else:
+            return float(obj)
+    else:
+        return obj
 
 def lambda_handler(event, context):
     try:
@@ -12,18 +37,6 @@ def lambda_handler(event, context):
         user_role = event.get('requestContext', {}).get('authorizer', {}).get('claims',{}).get('custom:user_type')
         print(user_role)
         print(event)
-        # All user roles can view bikes (franchise_owner, registered_user, guest)
-        if user_role not in ['franchise', 'user']:
-            return {
-                'statusCode': 403,
-                'headers': {
-                    'Content-Type': 'application/json',
-                    'Access-Control-Allow-Origin': '*'
-                },
-                'body': json.dumps({
-                    'error': 'Access denied. Invalid user role.'
-                })
-            }
         
         # Get query parameters for filtering (optional)
         query_params = event.get('queryStringParameters') or {}
@@ -53,42 +66,8 @@ def lambda_handler(event, context):
         # Sort bikes by creation date (newest first)
         bikes.sort(key=lambda x: x.get('createdAt', ''), reverse=True)
         
-        # Filter sensitive information for guest users
-        if user_role == 'guest':
-            filtered_bikes = []
-            for bike in bikes:
-                filtered_bike = {
-                    'bikeId': bike.get('bikeId'),
-                    'name': bike.get('name'),
-                    'type': bike.get('type'),
-                    'description': bike.get('description'),
-                    'location': bike.get('location'),
-                    'pricePerHour': bike.get('pricePerHour'),
-                    'status': bike.get('status'),
-                    'createdAt': bike.get('createdAt')
-                }
-                filtered_bikes.append(filtered_bike)
-            bikes = filtered_bikes
-        
-        # For registered users, hide access code
-        elif user_role == 'registered_user':
-            filtered_bikes = []
-            for bike in bikes:
-                filtered_bike = {
-                    'bikeId': bike.get('bikeId'),
-                    'name': bike.get('name'),
-                    'type': bike.get('type'),
-                    'description': bike.get('description'),
-                    'location': bike.get('location'),
-                    'pricePerHour': bike.get('pricePerHour'),
-                    'status': bike.get('status'),
-                    'createdAt': bike.get('createdAt'),
-                    'updatedAt': bike.get('updatedAt')
-                }
-                filtered_bikes.append(filtered_bike)
-            bikes = filtered_bikes
-        
-        # Franchise owners can see all information including access codes
+        # Convert Decimal objects to JSON-serializable types
+        bikes = convert_decimals(bikes)
         
         return {
             'statusCode': 200,
@@ -124,4 +103,4 @@ def lambda_handler(event, context):
             'body': json.dumps({
                 'error': f'Internal server error: {str(e)}'
             })
-        } 
+        }
