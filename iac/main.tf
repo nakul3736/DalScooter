@@ -8,7 +8,6 @@ provider "google" {
   region  = var.gcp_region
   credentials = file("../gcp-service-account-key.json")
 }
-
 data "aws_secretsmanager_secret" "gcp_credentials" {
   name = var.secrets_manager_name
 }
@@ -43,7 +42,6 @@ module "dialogflow" {
   suffix         = var.resource_suffix
   webhook_url    = "https://dummy-webhook-url.com"
 }
-
 module "lambda_dialogflow_webhook" {
   source              = "./lambda_functions/dialogflow_webhook"
   suffix              = var.resource_suffix
@@ -51,7 +49,11 @@ module "lambda_dialogflow_webhook" {
   gcp_project_id      = var.gcp_project_id
   aws_region          = var.aws_region
   dynamodb_table_name = module.dynamodb.table_arns["bookings"]
-  incoming_messages_queue_url = aws_sqs_queue.incoming_messages_queue.id
+  incoming_messages_queue_url = aws_sqs_queue.incoming_messages_queue.url
+  incoming_messages_queue_arn = aws_sqs_queue.incoming_messages_queue.arn
+  depends_on = [
+    aws_sqs_queue.incoming_messages_queue
+  ]
 }
 
 module "lambda_create_bike" {
@@ -118,6 +120,15 @@ module "lambda_cancel_booking" {
   bookings_table_arn  = module.dynamodb.table_arns["bookings"]
 }
 
+module "lambda_get_user_bookings" {
+  source              = "./lambda_functions/get_user_bookings"
+  suffix              = var.resource_suffix
+  bikes_table_name    = module.dynamodb.table_names["bikes"]
+  bookings_table_name = module.dynamodb.table_names["bookings"]
+  bikes_table_arn     = module.dynamodb.table_arns["bikes"]
+  bookings_table_arn  = module.dynamodb.table_arns["bookings"]
+}
+
 module "lambda_frontend_chatbot" {
   source              = "./lambda_functions/frontend_chatbot"
   suffix              = var.resource_suffix
@@ -147,6 +158,7 @@ module "api_gateway" {
     get_conversations = module.lambda_get_conversations.lambda_arn
     get_messages = module.lambda_get_messages.lambda_arn
     close_conversation = module.lambda_close_conversation.lambda_arn
+    get_user_bookings = module.lambda_get_user_bookings.lambda_arn
   }
   stage_name = "dev"
   aws_region = var.aws_region
@@ -162,7 +174,8 @@ module "api_gateway" {
     module.lambda_reply_to_customer,
     module.lambda_get_conversations,
     module.lambda_get_messages,
-    module.lambda_close_conversation
+    module.lambda_close_conversation,
+    module.lambda_frontend_chatbot
   ]
 }
 
@@ -218,6 +231,15 @@ output "invoke_url" {
   value = module.api_gateway.invoke_url
 }
 
+output "cognito_config" {
+  value = {
+    user_pool_id = module.cognito.user_pool_id
+    user_pool_client_id = module.cognito.user_pool_client_id
+    region = var.aws_region
+  }
+  description = "Cognito configuration for frontend"
+}
+
 output "lambda_functions" {
   value = {
     create_bike = module.lambda_create_bike.lambda_arn
@@ -243,7 +265,6 @@ output "dialogflow_cx_agent" {
   }
   description = "DialogFlow CX Agent information for frontend integration"
 }
-
 output "gcp_project_id" {
   value = var.gcp_project_id
   description = "GCP Project ID for DialogFlow CX integration"

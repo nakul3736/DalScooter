@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Menu, X, User, LogOut, Settings, Bell } from 'lucide-react';
+import { Menu, X, User, LogOut, Settings, Bell, Users, MessageCircle } from 'lucide-react';
 
 const Header = ({ user, onLogout }) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -13,6 +13,15 @@ const Header = ({ user, onLogout }) => {
     { name: 'How it Works', href: '/#features' },
     { name: 'Contact', href: '/contact' }
   ];
+
+  // Add Dashboard to navigation for franchise users
+  const getNavigationItems = () => {
+    const items = [...navigation];
+    if (user && (user.userType === 'franchise' || user.user_type === 'franchise')) {
+      items.splice(2, 0, { name: 'Dashboard', href: '/dashboard' }); // Insert after Scooters
+    }
+    return items;
+  };
 
   const isActive = (path) => {
     return location.pathname === path;
@@ -32,11 +41,11 @@ const Header = ({ user, onLogout }) => {
   const getUserTypeBadge = (userType) => {
     switch (userType) {
       case 'franchise':
-        return { icon: '🏢', label: 'Franchise' };
+        return { icon: <Users size={16} />, label: 'Franchise' };
       case 'customer':
-        return { icon: '👤', label: 'Customer' };
+        return { icon: <Users size={16} />, label: 'Customer' };
       default:
-        return { icon: '👥', label: 'Guest' };
+        return { icon: <Users size={16} />, label: 'Guest' };
     }
   };
 
@@ -56,7 +65,7 @@ const Header = ({ user, onLogout }) => {
 
           {/* Desktop Navigation */}
           <div className="hidden lg:flex items-center space-x-8">
-            {navigation.map((item) => (
+            {getNavigationItems().map((item) => (
               <Link
                 key={item.name}
                 to={item.href}
@@ -64,6 +73,10 @@ const Header = ({ user, onLogout }) => {
                   isActive(item.href)
                     ? 'text-purple-400 bg-purple-500/10'
                     : 'text-gray-300 hover:text-purple-400 hover:bg-purple-500/5'
+                } ${
+                  item.name === 'Dashboard' 
+                    ? 'bg-gradient-to-r from-green-600/20 to-teal-600/20 border border-green-500/30 hover:from-green-600/30 hover:to-teal-600/30' 
+                    : ''
                 }`}
               >
                 {item.name}
@@ -131,6 +144,39 @@ const Header = ({ user, onLogout }) => {
                         <span className="text-gray-300">Dashboard</span>
                       </Link>
                       
+                      {(user.userType === 'customer' || user.user_type === 'customer') && (
+                        <Link
+                          to="/bookings"
+                          className="flex items-center space-x-3 w-full p-3 rounded-lg hover:bg-slate-700/50 transition-colors"
+                          onClick={() => setIsProfileOpen(false)}
+                        >
+                          <Bell size={18} className="text-gray-400" />
+                          <span className="text-gray-300">My Bookings</span>
+                        </Link>
+                      )}
+                      
+                      {(user.userType === 'customer' || user.user_type === 'customer') && (
+                        <Link
+                          to="/support"
+                          className="flex items-center space-x-3 w-full p-3 rounded-lg hover:bg-slate-700/50 transition-colors"
+                          onClick={() => setIsProfileOpen(false)}
+                        >
+                          <MessageCircle size={18} className="text-gray-400" />
+                          <span className="text-gray-300">Customer Support</span>
+                        </Link>
+                      )}
+                      
+                      {(user.userType === 'franchise' || user.user_type === 'franchise') && (
+                        <Link
+                          to="/franchise-support"
+                          className="flex items-center space-x-3 w-full p-3 rounded-lg hover:bg-slate-700/50 transition-colors"
+                          onClick={() => setIsProfileOpen(false)}
+                        >
+                          <MessageCircle size={18} className="text-gray-400" />
+                          <span className="text-gray-300">Support Management</span>
+                        </Link>
+                      )}
+                      
                       <Link
                         to="/profile"
                         className="flex items-center space-x-3 w-full p-3 rounded-lg hover:bg-slate-700/50 transition-colors"
@@ -197,7 +243,7 @@ const Header = ({ user, onLogout }) => {
         {isMenuOpen && (
           <div className="lg:hidden py-4 border-t border-slate-700/50">
             <div className="space-y-2">
-              {navigation.map((item) => (
+              {getNavigationItems().map((item) => (
                 <Link
                   key={item.name}
                   to={item.href}
@@ -205,6 +251,10 @@ const Header = ({ user, onLogout }) => {
                     isActive(item.href)
                       ? 'text-purple-400 bg-purple-500/10'
                       : 'text-gray-300 hover:text-purple-400 hover:bg-purple-500/5'
+                  } ${
+                    item.name === 'Dashboard' 
+                      ? 'bg-gradient-to-r from-green-600/20 to-teal-600/20 border border-green-500/30' 
+                      : ''
                   }`}
                   onClick={() => setIsMenuOpen(false)}
                 >

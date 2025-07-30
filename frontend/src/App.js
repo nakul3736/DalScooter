@@ -10,7 +10,10 @@ import Register from './components/Authentication/Register';
 import EmailVerification from './components/Authentication/EmailVerification';
 import GuestDashboard from './components/Dashboard/GuestDashboard';
 import CustomerDashboard from './components/Dashboard/CustomerDashboard';
+import CustomerBookings from './components/Dashboard/CustomerBookings';
+import CustomerSupport from './components/Dashboard/CustomerSupport';
 import FranchiseDashboard from './components/Dashboard/FranchiseDashboard';
+import FranchiseSupport from './components/Dashboard/FranchiseSupport';
 import ForgotPassword from './components/Authentication/ForgotPassword';
 import ResetPassword from './components/Authentication/ResetPassword';
 import ChatWidget from './components/Chatbot/ChatWidget';
@@ -80,8 +83,13 @@ function App() {
     // Determine user type based on stored userType or email
     if (!user) return 'guest';
     
+    // Check both possible property names for user type
     if (user.user_type) {
       return user.user_type;
+    }
+    
+    if (user.userType) {
+      return user.userType;
     }
     
     // Fallback logic - default to customer for authenticated users
@@ -121,6 +129,8 @@ function App() {
             <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route path="/reset-password" element={<ResetPassword />} />
             <Route path="/contact" element={<Contact />} />
+            <Route path="/bookings" element={<CustomerBookings user={user} />} />
+            <Route path="/support" element={<CustomerSupport user={user} />} />
             
             <Route 
               path="/dashboard" 
@@ -130,6 +140,7 @@ function App() {
                 <GuestDashboard />
               } 
             />
+            <Route path="/franchise-support" element={<FranchiseSupport user={user} />} />
           </Routes>
         </main>
 

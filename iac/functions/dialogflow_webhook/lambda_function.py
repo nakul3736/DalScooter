@@ -55,8 +55,8 @@ def lambda_handler(event, context):
             parameters.update(body['sessionInfo']['parameters'])
         
         # Try intentInfo.parameters if available
-        if 'parameters' in body.get('intentInfo', {}):
-            parameters.update(body['intentInfo']['parameters'])
+        if 'parameters' in body.get('sessionInfo', {}):
+            parameters.update(body['sessionInfo']['parameters'])
         
         # Try pageInfo.formInfo.parameterInfo if available
         if 'pageInfo' in body and 'formInfo' in body['pageInfo']:

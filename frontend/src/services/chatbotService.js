@@ -4,7 +4,7 @@
  */
 
 // API Gateway endpoint for frontend chatbot (not DialogFlow webhook)
-const CHATBOT_API_URL = process.env.REACT_APP_CHATBOT_API_URL || 'https://k8m83okn4c.execute-api.us-east-1.amazonaws.com/dev/chatbot';
+const CHATBOT_API_URL = `${process.env.REACT_APP_API_URL}/chatbot`;
 
 /**
  * Send message to the frontend chatbot API

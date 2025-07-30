@@ -2,15 +2,32 @@ import json
 import boto3
 import os
 from datetime import datetime
+from decimal import Decimal
 from botocore.exceptions import ClientError
 
 dynamodb = boto3.resource('dynamodb')
 bikes_table = dynamodb.Table(os.environ['BIKES_TABLE'])
 
+def convert_floats_to_decimal(obj):
+    """
+    Recursively convert float values to Decimal for DynamoDB compatibility
+    """
+    if isinstance(obj, float):
+        return Decimal(str(obj))
+    elif isinstance(obj, dict):
+        return {key: convert_floats_to_decimal(value) for key, value in obj.items()}
+    elif isinstance(obj, list):
+        return [convert_floats_to_decimal(item) for item in obj]
+    else:
+        return obj
+
 def lambda_handler(event, context):
     try:
         # Parse the event body
         body = json.loads(event['body']) if isinstance(event.get('body'), str) else event.get('body', {})
+        
+        # Convert any float values to Decimal
+        body = convert_floats_to_decimal(body)
         
         # Extract user information from the event (assumes middleware adds this)
         user_id = event.get('requestContext', {}).get('authorizer', {}).get('claims', {}).get('sub')
@@ -31,6 +48,9 @@ def lambda_handler(event, context):
         
         # Get bike ID from path parameters
         bike_id = event.get('pathParameters', {}).get('bikeId')
+        # Note: console.log is JavaScript, use print for Python
+        print(f"Bike Id is: {bike_id}")
+        
         if not bike_id:
             return {
                 'statusCode': 400,
@@ -130,11 +150,21 @@ def lambda_handler(event, context):
         if expression_attribute_names:
             update_params['ExpressionAttributeNames'] = expression_attribute_names
         
-        bikes_table.update_item(**update_params)
+        response = bikes_table.update_item(**update_params)
+        updated_bike = response.get('Attributes')
         
-        # Get updated bike
-        response = bikes_table.get_item(Key={'bikeId': bike_id})
-        updated_bike = response.get('Item')
+        # Convert Decimal back to float for JSON serialization
+        def decimal_to_float(obj):
+            if isinstance(obj, Decimal):
+                return float(obj)
+            elif isinstance(obj, dict):
+                return {key: decimal_to_float(value) for key, value in obj.items()}
+            elif isinstance(obj, list):
+                return [decimal_to_float(item) for item in obj]
+            else:
+                return obj
+        
+        updated_bike = decimal_to_float(updated_bike)
         
         return {
             'statusCode': 200,
@@ -152,7 +182,7 @@ def lambda_handler(event, context):
         return {
             'statusCode': 500,
             'headers': {
-                'Content-Type': 'application/json',
+                'Content-Type': 'application/json',  
                 'Access-Control-Allow-Origin': '*'
             },
             'body': json.dumps({
