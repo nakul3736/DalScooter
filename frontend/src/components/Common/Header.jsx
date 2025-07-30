@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Menu, X, User, LogOut, Settings, Bell, Users } from 'lucide-react';
+import { Menu, X, User, LogOut, Settings, Bell, Users, MessageCircle } from 'lucide-react';
 
 const Header = ({ user, onLogout }) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -152,6 +152,28 @@ const Header = ({ user, onLogout }) => {
                         >
                           <Bell size={18} className="text-gray-400" />
                           <span className="text-gray-300">My Bookings</span>
+                        </Link>
+                      )}
+                      
+                      {(user.userType === 'customer' || user.user_type === 'customer') && (
+                        <Link
+                          to="/support"
+                          className="flex items-center space-x-3 w-full p-3 rounded-lg hover:bg-slate-700/50 transition-colors"
+                          onClick={() => setIsProfileOpen(false)}
+                        >
+                          <MessageCircle size={18} className="text-gray-400" />
+                          <span className="text-gray-300">Customer Support</span>
+                        </Link>
+                      )}
+                      
+                      {(user.userType === 'franchise' || user.user_type === 'franchise') && (
+                        <Link
+                          to="/franchise-support"
+                          className="flex items-center space-x-3 w-full p-3 rounded-lg hover:bg-slate-700/50 transition-colors"
+                          onClick={() => setIsProfileOpen(false)}
+                        >
+                          <MessageCircle size={18} className="text-gray-400" />
+                          <span className="text-gray-300">Support Management</span>
                         </Link>
                       )}
                       

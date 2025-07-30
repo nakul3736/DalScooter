@@ -22,7 +22,20 @@ const GuestDashboard = () => {
   const loadFeaturedVehicles = async () => {
     try {
       setIsLoading(true);
-      const vehicles = await getVehicles({ featured: true, limit: 3 });
+      const response = await getVehicles({ featured: true, limit: 3 });
+      
+      // Handle different response formats
+      let vehicles = [];
+      if (Array.isArray(response)) {
+        vehicles = response;
+      } else if (response && Array.isArray(response.bikes)) {
+        vehicles = response.bikes;
+      } else if (response && Array.isArray(response.vehicles)) {
+        vehicles = response.vehicles;
+      } else {
+        vehicles = [];
+      }
+      
       setFeaturedVehicles(vehicles);
       
       // Load popular locations
@@ -129,68 +142,76 @@ const GuestDashboard = () => {
           </div>
 
           <div className="grid lg:grid-cols-3 gap-8">
-            {featuredVehicles.map((vehicle) => (
-              <div
-                key={vehicle.id}
-                className="group bg-gradient-to-r from-slate-800/50 to-slate-700/50 backdrop-blur-sm rounded-2xl overflow-hidden border border-slate-600/20 hover:border-purple-500/30 transition-all duration-500 hover:transform hover:scale-105"
-              >
-                {/* Vehicle Image & Badge */}
-                <div className="relative p-8 text-center">
-                  <div className={`w-20 h-20 bg-gradient-to-r ${getTypeColor(vehicle.type)} rounded-2xl flex items-center justify-center text-3xl mx-auto mb-4 group-hover:scale-110 transition-transform duration-300`}>
-                    {vehicle.image}
-                  </div>
-                  
-                  {vehicle.popular && (
-                    <div className="absolute top-4 right-4 bg-gradient-to-r from-orange-500 to-red-500 px-3 py-1 rounded-full text-xs font-medium text-white">
-                      Popular
-                    </div>
-                  )}
-
-                  <div className={`absolute top-4 left-4 px-3 py-1 rounded-full text-xs font-medium ${
-                    vehicle.available 
-                      ? 'bg-green-500/20 text-green-400 border border-green-500/30' 
-                      : 'bg-red-500/20 text-red-400 border border-red-500/30'
-                  }`}>
-                    {vehicle.available ? 'Available' : 'In Use'}
-                  </div>
-                </div>
-
-                {/* Vehicle Info */}
-                <div className="px-6 pb-6">
-                  <h3 className="text-xl font-bold text-white mb-2">{vehicle.name}</h3>
-                  
-                  <div className="flex items-center justify-between mb-4">
-                    <div className="text-2xl font-bold text-purple-400">
-                      ${vehicle.price}/hour
-                    </div>
-                    <div className="flex items-center space-x-1">
-                      <Star className="text-yellow-400 fill-current" size={16} />
-                      <span className="text-white font-medium">{vehicle.rating}</span>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-4 mb-4">
-                    <div className="text-center">
-                      <Battery className="text-green-400 mx-auto mb-1" size={16} />
-                      <div className="text-sm font-medium text-white">{vehicle.battery}%</div>
-                      <div className="text-xs text-gray-400">Battery</div>
+            {Array.isArray(featuredVehicles) && featuredVehicles.length > 0 ? (
+              featuredVehicles.map((vehicle) => (
+                <div
+                  key={vehicle.id}
+                  className="group bg-gradient-to-r from-slate-800/50 to-slate-700/50 backdrop-blur-sm rounded-2xl overflow-hidden border border-slate-600/20 hover:border-purple-500/30 transition-all duration-500 hover:transform hover:scale-105"
+                >
+                  {/* Vehicle Image & Badge */}
+                  <div className="relative p-8 text-center">
+                    <div className={`w-20 h-20 bg-gradient-to-r ${getTypeColor(vehicle.type)} rounded-2xl flex items-center justify-center text-3xl mx-auto mb-4 group-hover:scale-110 transition-transform duration-300`}>
+                      {vehicle.image}
                     </div>
                     
-                    <div className="text-center">
-                      <MapPin className="text-purple-400 mx-auto mb-1" size={16} />
-                      <div className="text-sm font-medium text-white">{vehicle.location}</div>
-                      <div className="text-xs text-gray-400">Location</div>
+                    {vehicle.popular && (
+                      <div className="absolute top-4 right-4 bg-gradient-to-r from-orange-500 to-red-500 px-3 py-1 rounded-full text-xs font-medium text-white">
+                        Popular
+                      </div>
+                    )}
+
+                    <div className={`absolute top-4 left-4 px-3 py-1 rounded-full text-xs font-medium ${
+                      vehicle.available 
+                        ? 'bg-green-500/20 text-green-400 border border-green-500/30' 
+                        : 'bg-red-500/20 text-red-400 border border-red-500/30'
+                    }`}>
+                      {vehicle.available ? 'Available' : 'In Use'}
                     </div>
                   </div>
 
-                  <Link to="/register">
-                    <button className="w-full bg-gradient-to-r from-purple-600 to-pink-600 py-3 rounded-xl font-semibold hover:from-purple-700 hover:to-pink-700 transition-all duration-300 transform hover:scale-105 text-white">
-                      Sign Up to Book
-                    </button>
-                  </Link>
+                  {/* Vehicle Info */}
+                  <div className="px-6 pb-6">
+                    <h3 className="text-xl font-bold text-white mb-2">{vehicle.name}</h3>
+                    
+                    <div className="flex items-center justify-between mb-4">
+                      <div className="text-2xl font-bold text-purple-400">
+                        ${vehicle.price}/hour
+                      </div>
+                      <div className="flex items-center space-x-1">
+                        <Star className="text-yellow-400 fill-current" size={16} />
+                        <span className="text-white font-medium">{vehicle.rating}</span>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-4 mb-4">
+                      <div className="text-center">
+                        <Battery className="text-green-400 mx-auto mb-1" size={16} />
+                        <div className="text-sm font-medium text-white">{vehicle.battery}%</div>
+                        <div className="text-xs text-gray-400">Battery</div>
+                      </div>
+                      
+                      <div className="text-center">
+                        <MapPin className="text-purple-400 mx-auto mb-1" size={16} />
+                        <div className="text-sm font-medium text-white">{vehicle.location}</div>
+                        <div className="text-xs text-gray-400">Location</div>
+                      </div>
+                    </div>
+
+                    <Link to="/register">
+                      <button className="w-full bg-gradient-to-r from-purple-600 to-pink-600 py-3 rounded-xl font-semibold hover:from-purple-700 hover:to-pink-700 transition-all duration-300 transform hover:scale-105 text-white">
+                        Sign Up to Book
+                      </button>
+                    </Link>
+                  </div>
                 </div>
+              ))
+            ) : (
+              <div className="col-span-3 text-center py-12">
+                <div className="text-6xl mb-4">🚀</div>
+                <h3 className="text-2xl font-bold text-white mb-2">No featured vehicles available</h3>
+                <p className="text-gray-400">Check back later for our latest vehicles</p>
               </div>
-            ))}
+            )}
           </div>
         </div>
 

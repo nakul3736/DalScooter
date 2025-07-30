@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Calendar, MapPin, Clock, Battery, Star, ChevronRight, Activity, CreditCard, Bell, TrendingUp, AlertCircle, CheckCircle, ArrowLeft } from 'lucide-react';
 import { getUserBookings, cancelBooking, getAllBikes } from '../../services/apiService';
+import { getBookingConflictMessage, isNetworkError, getNetworkErrorMessage } from '../../utils/errorMessages';
 
 const CustomerBookings = ({ user }) => {
   const [activeBookings, setActiveBookings] = useState([]);
@@ -67,7 +68,14 @@ const CustomerBookings = ({ user }) => {
       await loadBookings();
     } catch (error) {
       console.error('Error cancelling booking:', error);
-      setMessage({ type: 'error', text: 'Failed to cancel booking. Please try again.' });
+      
+      // Handle network errors
+      if (isNetworkError(error)) {
+        setMessage({ type: 'error', text: getNetworkErrorMessage() });
+      } else {
+        // Handle booking-specific errors
+        setMessage({ type: 'error', text: getBookingConflictMessage(error) });
+      }
     }
   };
 

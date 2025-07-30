@@ -101,7 +101,7 @@ const Login = ({ onLogin }) => {
 
       // Prepare user data for the app
       const completeUserData = {
-        id: userData.userId,
+        id: userData?.user?.userId,
         email: userData.tokens.idToken.payload?.email || formData.email,
         firstName: userData.tokens.idToken.payload?.given_name || '',
         lastName: userData.tokens.idToken.payload?.family_name || '',

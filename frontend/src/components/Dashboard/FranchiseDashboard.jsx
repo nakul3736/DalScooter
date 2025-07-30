@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { BarChart3, Users, DollarSign, Battery, TrendingUp, TrendingDown, AlertTriangle, CheckCircle, Clock, MapPin, Bike } from 'lucide-react';
+import { BarChart3, Users, DollarSign, Battery, TrendingUp, TrendingDown, AlertTriangle, CheckCircle, Clock, MapPin, Bike, MessageCircle } from 'lucide-react';
 import BikeManagement from './BikeManagement';
+import FranchiseSupport from './FranchiseSupport';
 import { getFranchiseBikes, getUserBookings } from '../../services/apiService';
 
 const FranchiseDashboard = ({ user }) => {
@@ -176,6 +177,17 @@ const FranchiseDashboard = ({ user }) => {
           >
             <Bike size={20} />
             <span>Manage Bikes</span>
+          </button>
+          <button
+            onClick={() => setActiveTab('support')}
+            className={`flex-1 px-6 py-3 rounded-lg font-medium transition-all duration-300 flex items-center justify-center space-x-2 ${
+              activeTab === 'support'
+                ? 'bg-gradient-to-r from-purple-600 to-pink-600 text-white shadow-lg'
+                : 'text-gray-400 hover:text-white hover:bg-slate-700/50'
+            }`}
+          >
+            <MessageCircle size={20} />
+            <span>Support</span>
           </button>
         </div>
 
@@ -374,8 +386,10 @@ const FranchiseDashboard = ({ user }) => {
               </div>
             </div>
           </>
-        ) : (
+        ) : activeTab === 'bikes' ? (
           <BikeManagement user={user} />
+        ) : (
+          <FranchiseSupport user={user} />
         )}
       </div>
     </div>

@@ -4,6 +4,8 @@ data "archive_file" "book_bike_zip" {
   output_path = "${path.module}/../../functions/book_bike/book_bike.zip"
 }
 
+data "aws_caller_identity" "current" {}
+
 resource "aws_lambda_function" "book_bike" {
   function_name = "DALScooter-BookBike-${var.suffix}"
   handler       = "book_bike.lambda_handler"
@@ -16,6 +18,7 @@ resource "aws_lambda_function" "book_bike" {
       BIKES_TABLE = var.bikes_table_name
       BOOKINGS_TABLE = var.bookings_table_name
       BOOKING_REQUEST_QUEUE_URL = var.booking_request_queue_url
+      USER_NOTIFICATIONS_TABLE_NAME = var.user_notifications_table_name
     }
   }
 
@@ -62,7 +65,8 @@ resource "aws_iam_role_policy" "dynamodb_access" {
       ]
       Resource = [
         var.bikes_table_arn,
-        var.bookings_table_arn
+        var.bookings_table_arn,
+        var.user_notifications_table_arn
       ]
     }]
   })
@@ -77,6 +81,21 @@ resource "aws_iam_role_policy" "sqs_access" {
       Effect = "Allow",
       Action = ["sqs:SendMessage"],
       Resource = var.booking_request_queue_arn
+    }]
+  })
+}
+
+resource "aws_iam_role_policy" "sns_access" {
+  name   = "sns_access_policy-${var.suffix}"
+  role   = aws_iam_role.lambda_exec.id
+  policy = jsonencode({
+    Version = "2012-10-17",
+    Statement = [{
+      Effect = "Allow",
+      Action = [
+        "sns:Publish"
+      ],
+      Resource = "*"
     }]
   })
 }
@@ -113,6 +132,16 @@ variable "booking_request_queue_url" {
 
 variable "booking_request_queue_arn" {
   description = "SQS queue ARN for booking requests"
+  type        = string
+}
+
+variable "user_notifications_table_name" {
+  description = "DynamoDB user notifications table name"
+  type        = string
+}
+
+variable "user_notifications_table_arn" {
+  description = "DynamoDB user notifications table ARN"
   type        = string
 }
 

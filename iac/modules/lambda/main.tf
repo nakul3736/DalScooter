@@ -16,8 +16,10 @@ resource "aws_lambda_function" "dialogflow_webhook" {
       SECRETS_MANAGER_ARN = var.secrets_manager_arn
       SUFFIX             = var.suffix
       GCP_PROJECT_ID     = var.gcp_project_id
-      BOOKING_TABLE = var.dynamodb_table_name
-      AWS_ACCOUNT_ID = data.aws_caller_identity.current.account_id
+      BOOKING_TABLE      = var.dynamodb_table_name
+      AWS_ACCOUNT_ID     = data.aws_caller_identity.current.account_id
+      INCOMING_MESSAGES_QUEUE_URL = var.incoming_messages_queue_url
+      USER_NOTIFICATIONS_TABLE_NAME = var.user_notifications_table_name
     }
   }
 
@@ -71,9 +73,25 @@ resource "aws_iam_role_policy" "sns_access" {
     Statement = [{
       Effect = "Allow"
       Action = [
-        "sns:Publish"
+        "sns:Publish",
+        "sns:CreateTopic",
+        "sns:Subscribe",
+        "sns:TagResource"
       ]
-      Resource = "arn:aws:sns:${var.aws_region}:${data.aws_caller_identity.current.account_id}:FranchiseSupportTopic"
+      Resource = "*"
+    }]
+  })
+}
+
+resource "aws_iam_role_policy" "sqs_send_access" {
+  name   = "sqs_send_access_policy-${var.suffix}"
+  role   = aws_iam_role.lambda_exec.id
+  policy = jsonencode({
+    Version = "2012-10-17",
+    Statement = [{
+      Effect = "Allow",
+      Action = ["sqs:SendMessage"],
+      Resource = var.incoming_messages_queue_arn != "" ? var.incoming_messages_queue_arn : "*"
     }]
   })
 }
@@ -104,6 +122,24 @@ variable "dynamodb_table_name" {
   description = "Name of the DynamoDB table"
   type        = string
   default     = "Bookings"
+}
+
+variable "incoming_messages_queue_url" {
+  description = "URL of the SQS queue for incoming customer support messages"
+  type        = string
+  default     = ""
+}
+
+variable "incoming_messages_queue_arn" {
+  description = "ARN of the SQS queue for incoming customer support messages"
+  type        = string
+  default     = ""
+}
+
+variable "user_notifications_table_name" {
+  description = "Name of the DynamoDB table for user notifications"
+  type        = string
+  default     = "UserNotifications"
 }
 
 output "lambda_arn" {

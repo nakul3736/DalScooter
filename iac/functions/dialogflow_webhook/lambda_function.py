@@ -28,7 +28,20 @@ def lambda_handler(event, context):
     # Store current text globally for parameter extraction
     global current_text
     current_text = body.get('text', '')
-    
+
+    # Centralized userId extraction
+    def extract_user_id(parameters, text):
+        import re
+        # Try to get from parameters (entity extraction)
+        user_id = parameters.get('user_id') or parameters.get('userId')
+        if user_id:
+            return user_id
+        # Fallback: extract from text using regex
+        match = re.search(r'([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})', text)
+        if match:
+            return match.group(1)
+        return None
+
     # Handle DialogFlow CX format only
     if body.get('intentInfo'):
         # DialogFlow CX format
@@ -42,8 +55,8 @@ def lambda_handler(event, context):
             parameters.update(body['sessionInfo']['parameters'])
         
         # Try intentInfo.parameters if available
-        if 'parameters' in body.get('intentInfo', {}):
-            parameters.update(body['intentInfo']['parameters'])
+        if 'parameters' in body.get('sessionInfo', {}):
+            parameters.update(body['sessionInfo']['parameters'])
         
         # Try pageInfo.formInfo.parameterInfo if available
         if 'pageInfo' in body and 'formInfo' in body['pageInfo']:
@@ -62,8 +75,11 @@ def lambda_handler(event, context):
         concern = parameters.get('concern', '')
         page = parameters.get('page', '')
         
+        # Always extract userId using the new logic
+        user_id = extract_user_id(parameters, current_text)
+        
         # Create response for CX
-        response = handle_intent(intent_name, booking_ref, concern, page)
+        response = handle_intent(intent_name, booking_ref, concern, page, user_id)
         
         # DialogFlow CX response format with session info
         cx_response = {
@@ -109,8 +125,11 @@ def lambda_handler(event, context):
         concern = parameters.get('concern', '')
         page = parameters.get('page', '')
         
+        # Always extract userId using the new logic
+        user_id = extract_user_id(parameters, current_text)
+        
         # Create response for ES
-        response = handle_intent(intent_name, booking_ref, concern, page)
+        response = handle_intent(intent_name, booking_ref, concern, page, user_id)
         
         print("Returning ES response:", json.dumps(response, indent=2))
         
@@ -129,10 +148,10 @@ def lambda_handler(event, context):
         else:
             return response
 
-def handle_intent(intent_name, booking_ref, concern, page):
+def handle_intent(intent_name, booking_ref, concern, page, user_id):
     """Handle intent logic for DialogFlow CX webhook"""
     
-    print(f"Handling intent: {intent_name} with booking_ref={booking_ref}, concern={concern}, page={page}")
+    print(f"Handling intent: {intent_name} with booking_ref={booking_ref}, concern={concern}, page={page}, user_id={user_id}")
     
     if intent_name == 'GetBikeAccessCodeIntent':
         # Extract booking reference from the text if not in parameters
@@ -148,12 +167,7 @@ def handle_intent(intent_name, booking_ref, concern, page):
             return {'fulfillmentText': 'Please provide your booking reference code (UUID format) to get your bike access code. You can find this in your booking confirmation email.'}
 
         # Extract userId from sessionInfo if available
-        user_id = None
-        try:
-            # Try to get userId from sessionInfo.parameters
-            user_id = parameters.get('userId') or parameters.get('user_id')
-        except Exception:
-            pass
+        # user_id = None # This line is removed as userId is now passed as an argument
 
         try:
             response = table.get_item(Key={'bookingId': booking_ref})
@@ -238,37 +252,41 @@ def handle_intent(intent_name, booking_ref, concern, page):
                 concern = 'booking_issue'
             else:
                 concern = 'general_help'
-        
         if not concern:
             return {'fulfillmentText': 'Please let me know what you need help with, and I\'ll connect you with our support team right away.'}
-        
+        # Require booking reference
+        if not booking_ref:
+            return {'fulfillmentText': 'Please provide your booking reference code (UUID format) so we can assist you with your concern. You can find this in your booking confirmation email.'}
+        # Check booking exists, is owned by user, and is active
         try:
-            # Send notification to franchise support
-            topic_arn = f'arn:aws:sns:{os.environ.get("AWS_REGION", "us-east-1")}:{os.environ.get("AWS_ACCOUNT_ID", "123456789012")}:FranchiseSupportTopic'
-            
-            # Create detailed message
-            message = f'Customer Support Request:\n\nConcern: {concern}\nMessage: {current_text}\n\nTimestamp: {context.aws_request_id}'
-            
-            sns.publish(
-                TopicArn=topic_arn,
-                Message=message,
-                Subject=f'DALScooter Support: {concern.replace("_", " ").title()}'
+            response = table.get_item(Key={'bookingId': booking_ref})
+            if not response or 'Item' not in response:
+                return {'fulfillmentText': f'❌ No booking found with reference {booking_ref}. Please double-check your booking reference or contact support if you need assistance.'}
+            item = response['Item']
+            if user_id and item.get('userId') != user_id:
+                return {'fulfillmentText': '❌ You are not authorized to submit a concern for this booking. Please check your booking reference or log in with the correct account.'}
+            if item.get('status') != 'active':
+                return {'fulfillmentText': f'❌ Your booking is not active (current status: {item.get("status")}). You can only submit concerns for active bookings.'}
+            # Send message to SQS queue for franchise assignment
+            sqs_url = os.environ.get('INCOMING_MESSAGES_QUEUE_URL')
+            if not sqs_url:
+                raise Exception('SQS queue URL not configured')
+            sqs = boto3.client('sqs')
+            sqs.send_message(
+                QueueUrl=sqs_url,
+                MessageBody=json.dumps({
+                    'userId': user_id,
+                    'bookingRef': booking_ref,
+                    'message': current_text,
+                    'concern': concern
+                })
             )
-            
-            concern_responses = {
-                'bike_issue': '🚲 I\'ve forwarded your bike-related concern to our technical support team. They\'ll contact you shortly to resolve any mechanical or operational issues.',
-                'payment_issue': '💳 I\'ve escalated your payment concern to our billing department. They\'ll review your account and contact you within 24 hours.',
-                'booking_issue': '📅 I\'ve sent your booking concern to our operations team. They\'ll investigate and get back to you with a resolution soon.',
-                'general_help': '💬 I\'ve connected you with our general support team. They\'ll reach out to assist you with your inquiry.'
-            }
-            
-            response_text = concern_responses.get(concern, 'I\'ve forwarded your concern to our support team.')
-            
+            response_text = '✅ Your concern has been submitted to our support team. A franchise operator will be assigned to assist you shortly.'
             return {
                 'fulfillmentText': f'{response_text}\n\n📞 For immediate assistance, you can also call us at +1 (555) 123-4567 or email support@dalscooter.com'
             }
         except Exception as e:
-            print(f"Error sending support notification: {e}")
+            print(f"Error processing support request: {e}")
             return {'fulfillmentText': '📝 I\'ve noted your concern and our support team will be in touch. You can also contact us directly at support@dalscooter.com or call +1 (555) 123-4567 for immediate assistance.'}
 
     elif intent_name == 'NavigationIntent':

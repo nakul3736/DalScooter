@@ -11,7 +11,9 @@ import EmailVerification from './components/Authentication/EmailVerification';
 import GuestDashboard from './components/Dashboard/GuestDashboard';
 import CustomerDashboard from './components/Dashboard/CustomerDashboard';
 import CustomerBookings from './components/Dashboard/CustomerBookings';
+import CustomerSupport from './components/Dashboard/CustomerSupport';
 import FranchiseDashboard from './components/Dashboard/FranchiseDashboard';
+import FranchiseSupport from './components/Dashboard/FranchiseSupport';
 import ForgotPassword from './components/Authentication/ForgotPassword';
 import ResetPassword from './components/Authentication/ResetPassword';
 import ChatWidget from './components/Chatbot/ChatWidget';
@@ -31,7 +33,6 @@ function App() {
     try {
       // First check if there's stored user data
       const storedUser = getStoredUserData();
-      
       if (storedUser) {
         // Verify the user is still authenticated with Amplify
         const authResult = await getCurrentAuthenticatedUser();
@@ -43,7 +44,8 @@ function App() {
               email: authResult.tokens.idToken.payload.email,
               firstName: authResult.tokens.idToken.payload.given_name || storedUser.firstName,
               lastName: authResult.tokens.idToken.payload.family_name || storedUser.lastName,
-              userType: authResult.tokens.idToken.payload["custom:user_type"] || storedUser.userType
+              userType: authResult.tokens.idToken.payload["custom:user_type"] || storedUser.userType,
+              userId: authResult.user.userId
             }
           };
           setUser(updatedUser);
@@ -128,6 +130,7 @@ function App() {
             <Route path="/reset-password" element={<ResetPassword />} />
             <Route path="/contact" element={<Contact />} />
             <Route path="/bookings" element={<CustomerBookings user={user} />} />
+            <Route path="/support" element={<CustomerSupport user={user} />} />
             
             <Route 
               path="/dashboard" 
@@ -137,6 +140,7 @@ function App() {
                 <GuestDashboard />
               } 
             />
+            <Route path="/franchise-support" element={<FranchiseSupport user={user} />} />
           </Routes>
         </main>
 

@@ -4,7 +4,7 @@
  */
 
 // API Gateway endpoint for frontend chatbot (not DialogFlow webhook)
-const CHATBOT_API_URL = process.env.REACT_APP_CHATBOT_API_URL || 'https://k8m83okn4c.execute-api.us-east-1.amazonaws.com/dev/chatbot';
+const CHATBOT_API_URL = `${process.env.REACT_APP_API_URL}/chatbot`;
 
 /**
  * Send message to the frontend chatbot API
@@ -16,12 +16,11 @@ const CHATBOT_API_URL = process.env.REACT_APP_CHATBOT_API_URL || 'https://k8m83o
 export const sendMessageToChatbot = async (message, sessionId, user = null) => {
   try {
     // Determine user type and context
-    console.log("Hi");
     
     const userType = getUserType(user);
     const userContext = {
       userType,
-      userId: user?.userId || null,
+      userId: user?.id || null,
       isAuthenticated: !!user,
       userName: user ? `${user.firstName} ${user.lastName}` : null
     };

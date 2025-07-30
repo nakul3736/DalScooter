@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Search, Filter, MapPin, Clock, Heart, ChevronRight, Calendar, AlertCircle } from 'lucide-react';
-import { getAllBikes, createBooking, getUserBookings, cancelBooking } from '../services/apiService';
+import { getAllBikes, createBooking, getUserBookings, cancelBooking, getAllBookings, API_BASE_URL } from '../services/apiService';
 import { getCurrentUser } from 'aws-amplify/auth';
+import { getBookingConflictMessage, isNetworkError, getNetworkErrorMessage } from '../utils/errorMessages';
 
 const ScooterCatalog = () => {
   const [searchTerm, setSearchTerm] = useState('');
@@ -20,6 +21,7 @@ const ScooterCatalog = () => {
   });
   const [message, setMessage] = useState({ type: '', text: '' });
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [allBookings, setAllBookings] = useState([]);
 
   const scooterTypes = [
     { id: 'all', name: 'All Vehicles', icon: '🚀' },
@@ -37,17 +39,20 @@ const ScooterCatalog = () => {
     try {
       setIsLoading(true);
       
+      // Try to get current user (optional for guests)
       try {
         const currentUser = await getCurrentUser();
         setUser(currentUser);
         
+        // Only load user bookings if user is authenticated
         await loadUserBookings();
       } catch (authError) {
-        
-        console.log('User not authenticated');
+        console.log('User not authenticated - guest mode');
+        setUser(null);
       }
       
-      await loadVehicles();
+      // Always load vehicles and bookings (for status checking)
+      await loadVehiclesAndBookings();
       
     } catch (error) {
       console.error('Error loading data:', error);
@@ -57,41 +62,54 @@ const ScooterCatalog = () => {
     }
   };
 
-  const loadVehicles = async () => {
+  const loadVehiclesAndBookings = async () => {
     try {
-      const response = await getAllBikes();
-      const bikesData = response.bikes || response.vehicles || response;
+      const bikesResponse = await getAllBikes();
+      const bikesData = bikesResponse.bikes || bikesResponse.vehicles || bikesResponse;
       
-      let allBookings = [];
+      // Try to get all bookings (for franchise owners)
+      let allBookingsData = [];
       try {
-        const bookingsResponse = await getUserBookings();
-        allBookings = bookingsResponse.bookings || bookingsResponse || [];
+        const bookingsData = await getAllBookings();
+        allBookingsData = bookingsData.bookings || [];
       } catch (error) {
-        console.log('Could not load bookings for filtering:', error);
+        // If 403 (access denied), user is a customer - use their own bookings
+        if (error.status === 403) {
+          console.log('User is a customer, using their own bookings for status');
+          try {
+            const userBookingsResponse = await getUserBookings();
+            allBookingsData = userBookingsResponse.bookings || userBookingsResponse || [];
+          } catch (userBookingError) {
+            console.log('Could not load user bookings:', userBookingError);
+            allBookingsData = [];
+          }
+        } else {
+          console.error('Error loading bookings:', error);
+          allBookingsData = [];
+        }
       }
       
-      const bookedBikeIds = allBookings
-        .filter(booking => booking.status === 'active' || booking.status === 'pending')
-        .map(booking => booking.bikeId);
+      // Set bookings first so isBikeInUseNow can use them
+      setAllBookings(allBookingsData);
       
-      const transformedVehicles = bikesData
-        .filter(bike => !bookedBikeIds.includes(bike.bikeId))
-        .map(bike => ({
-          id: bike.bikeId,
-          name: bike.name,
-          type: bike.type,
-          price: parseFloat(bike.pricePerHour || 0),
-          location: bike.location || 'Location not specified',
-          image: getVehicleEmoji(bike.type),
-          available: bike.status === 'available',
-          description: bike.description || `${bike.name} - ${bike.type}`,
-          bikeData: bike
-        }));
+      // Transform bikes to show real-time availability using the bookings we just loaded
+      const transformedVehicles = bikesData.map(bike => ({
+        id: bike.bikeId,
+        name: bike.name,
+        type: bike.type,
+        price: parseFloat(bike.pricePerHour || 0),
+        location: bike.location || 'Location not specified',
+        image: getVehicleEmoji(bike.type),
+        available: !isBikeInUseNowWithData(bike.bikeId, allBookingsData), // Pass bookings data directly
+        description: bike.description || `${bike.name} - ${bike.type}`,
+        bikeData: bike
+      }));
       
       setVehicles(transformedVehicles);
     } catch (error) {
-      console.error('Error loading vehicles:', error);
+      console.error('Error loading vehicles or bookings:', error);
       setVehicles([]);
+      setAllBookings([]);
       setMessage({ type: 'error', text: 'No vehicles available at the moment.' });
     }
   };
@@ -118,6 +136,51 @@ const ScooterCatalog = () => {
       case 'scooter': return '🛵';
       default: return '🚀';
     }
+  };
+
+  // Helper: Check if bike is in use now (using passed data)
+  const isBikeInUseNowWithData = (bikeId, bookingsData) => {
+    const now = new Date();
+    return bookingsData.some(booking => {
+      if (booking.bikeId !== bikeId || booking.status !== 'active') return false;
+      
+      // Parse dates properly
+      const startDate = new Date(booking.startDate);
+      const endDate = new Date(booking.endDate);
+      
+      // Check if current time is between start and end
+      return startDate <= now && now <= endDate;
+    });
+  };
+
+  // Helper: Check if bike is in use now (using state)
+  const isBikeInUseNow = (bikeId) => {
+    const now = new Date();
+    return allBookings.some(booking => {
+      if (booking.bikeId !== bikeId || booking.status !== 'active') return false;
+      
+      // Parse dates properly
+      const startDate = new Date(booking.startDate);
+      const endDate = new Date(booking.endDate);
+      
+      // Check if current time is between start and end
+      return startDate <= now && now <= endDate;
+    });
+  };
+
+  // Helper: Check if bike is available for selected window
+  const isBikeAvailableForWindow = (bikeId, start, end) => {
+    return !allBookings.some(booking => {
+      if (booking.bikeId !== bikeId || booking.status !== 'active') return false;
+      
+      // Parse dates properly
+      const bookingStart = new Date(booking.startDate);
+      const bookingEnd = new Date(booking.endDate);
+      
+      // Check for overlap: if the new booking overlaps with existing booking
+      // Overlap occurs when: new start < existing end AND new end > existing start
+      return start < bookingEnd && end > bookingStart;
+    });
   };
 
   const filteredVehicles = vehicles
@@ -151,6 +214,8 @@ const ScooterCatalog = () => {
   const handleBookVehicle = (vehicle) => {
     if (!user) {
       setMessage({ type: 'error', text: 'Please log in to book a vehicle.' });
+      // Redirect to login page
+      window.location.href = '/login';
       return;
     }
     setSelectedVehicle(vehicle);
@@ -178,6 +243,12 @@ const ScooterCatalog = () => {
       return;
     }
 
+    // Check if bike is available for the selected time window
+    if (!isBikeAvailableForWindow(selectedVehicle.id, startDate, endDate)) {
+      setMessage({ type: 'error', text: 'This bike is not available for the selected time period. Please choose a different time or bike.' });
+      return;
+    }
+
     try {
       setIsSubmitting(true);
       
@@ -193,7 +264,7 @@ const ScooterCatalog = () => {
       setShowBookingModal(false);
       setSelectedVehicle(null);
       
-      await loadVehicles();
+      await loadVehiclesAndBookings();
       
       if (user) {
         await loadUserBookings();
@@ -201,7 +272,14 @@ const ScooterCatalog = () => {
       
     } catch (error) {
       console.error('Error creating booking:', error);
-      setMessage({ type: 'error', text: 'Failed to create booking. Please try again.' });
+      
+      // Handle network errors
+      if (isNetworkError(error)) {
+        setMessage({ type: 'error', text: getNetworkErrorMessage() });
+      } else {
+        // Handle booking-specific errors
+        setMessage({ type: 'error', text: getBookingConflictMessage(error) });
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -213,11 +291,18 @@ const ScooterCatalog = () => {
       setMessage({ type: 'success', text: 'Booking cancelled successfully.' });
       
       await loadUserBookings();
-      await loadVehicles();
+      await loadVehiclesAndBookings();
       
     } catch (error) {
       console.error('Error cancelling booking:', error);
-      setMessage({ type: 'error', text: 'Failed to cancel booking. Please try again.' });
+      
+      // Handle network errors
+      if (isNetworkError(error)) {
+        setMessage({ type: 'error', text: getNetworkErrorMessage() });
+      } else {
+        // Handle booking-specific errors
+        setMessage({ type: 'error', text: getBookingConflictMessage(error) });
+      }
     }
   };
 
@@ -328,6 +413,18 @@ const ScooterCatalog = () => {
         </div>
 
         {/* Vehicle Grid */}
+        {/* Status Legend */}
+        <div className="flex items-center justify-center space-x-6 mb-6">
+          <div className="flex items-center space-x-2">
+            <span className="inline-block w-3 h-3 rounded-full bg-green-500"></span>
+            <span className="text-sm text-gray-300">Available</span>
+          </div>
+          <div className="flex items-center space-x-2">
+            <span className="inline-block w-3 h-3 rounded-full bg-red-500"></span>
+            <span className="text-sm text-gray-300">In Use</span>
+          </div>
+        </div>
+        
         <div className="grid lg:grid-cols-3 gap-8">
           {filteredVehicles.map((vehicle) => (
             <div
@@ -366,7 +463,10 @@ const ScooterCatalog = () => {
 
               {/* Vehicle Info */}
               <div className="px-6 pb-6">
-                <h3 className="text-xl font-bold text-white mb-2">{vehicle.name}</h3>
+                <div className="flex items-center space-x-2 mb-2">
+                  <span className={`inline-block w-3 h-3 rounded-full ${vehicle.available ? 'bg-green-500' : 'bg-red-500'}`} title={vehicle.available ? 'Available' : 'In Use'}></span>
+                  <h3 className="text-xl font-bold text-white">{vehicle.name}</h3>
+                </div>
                 <p className="text-gray-400 text-sm mb-4">{vehicle.description}</p>
                 
                 {/* Price */}
@@ -406,7 +506,7 @@ const ScooterCatalog = () => {
                 >
                   {vehicle.available ? (
                     <>
-                      Book Now
+                      {user ? 'Book Now' : 'Login to Book'}
                       <ChevronRight className="ml-2" size={20} />
                     </>
                   ) : (

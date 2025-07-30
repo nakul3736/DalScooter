@@ -14,6 +14,85 @@ bookings_table = dynamodb.Table(os.environ['BOOKINGS_TABLE'])
 sqs = boto3.client('sqs')
 SQS_QUEUE_URL = os.environ['BOOKING_REQUEST_QUEUE_URL']
 
+# Add SNS client for notifications
+sns = boto3.client('sns')
+
+def send_booking_notification(user_id, notification_type, booking_data=None, error_message=None):
+    """Send booking notification email to user"""
+    try:
+        # Get table name from environment
+        table_name = os.environ.get('USER_NOTIFICATIONS_TABLE_NAME', 'user_notifications')
+        table = dynamodb.Table(table_name)
+        
+        # Get user's SNS topic ARN
+        response = table.get_item(Key={'userId': user_id})
+        if 'Item' not in response:
+            print(f"No notification topic found for user {user_id}")
+            return
+        
+        topic_arn = response['Item'].get('topicArn')
+        if not topic_arn:
+            print(f"No SNS topic ARN found for user {user_id}")
+            return
+        
+        # Prepare notification message based on type
+        if notification_type == 'booking_success':
+            subject = "DALScooter - Booking Confirmed!"
+            message = f"""
+Hello!
+
+Your bike booking has been confirmed successfully!
+
+Booking Details:
+- Booking ID: {booking_data.get('bookingId')}
+- Bike ID: {booking_data.get('bikeId')}
+- Start Date: {booking_data.get('startDate')}
+- End Date: {booking_data.get('endDate')}
+- Duration: {booking_data.get('durationHours')} hours
+- Total Cost: ${booking_data.get('totalCost')}
+- Status: {booking_data.get('status')}
+
+Your booking is now active. Enjoy your ride!
+
+Best regards,
+The DALScooter Team
+            """.strip()
+        elif notification_type == 'booking_failure':
+            subject = "DALScooter - Booking Failed"
+            message = f"""
+Hello!
+
+We're sorry, but your bike booking request could not be completed.
+
+Reason: {error_message}
+
+Please try booking a different bike or time slot.
+
+Best regards,
+The DALScooter Team
+            """.strip()
+        else:
+            return
+        
+        # Send notification
+        sns_response = sns.publish(
+            TopicArn=topic_arn,
+            Subject=subject,
+            Message=message,
+            MessageAttributes={
+                'notification_type': {
+                    'DataType': 'String',
+                    'StringValue': notification_type
+                }
+            }
+        )
+        
+        print(f"{notification_type} notification sent successfully. Message ID: {sns_response['MessageId']}")
+        
+    except Exception as e:
+        print(f"Error sending {notification_type} notification: {e}")
+        # Don't fail the booking process, just log the error
+
 def lambda_handler(event, context):
     try:
         # Parse the event body
@@ -98,7 +177,7 @@ def lambda_handler(event, context):
                 })
             }
         
-        # Check if bike exists and is available
+        # Check if bike exists
         bike_response = bikes_table.get_item(Key={'bikeId': bike_id})
         bike = bike_response.get('Item')
         
@@ -114,19 +193,7 @@ def lambda_handler(event, context):
                 })
             }
         
-        if bike.get('status') != 'available':
-            return {
-                'statusCode': 409,
-                'headers': {
-                    'Content-Type': 'application/json',
-                    'Access-Control-Allow-Origin': '*'
-                },
-                'body': json.dumps({
-                    'error': 'Bike is not available for booking'
-                })
-            }
-        
-        # Check for conflicting bookings
+        # Check for conflicting bookings with ALL active bookings (not just current ones)
         try:
             bookings_response = bookings_table.scan(
                 FilterExpression=boto3.dynamodb.conditions.Attr('bikeId').eq(bike_id) & 
@@ -140,6 +207,10 @@ def lambda_handler(event, context):
                 
                 # Check for overlap
                 if (start_dt < existing_end and end_dt > existing_start):
+                    error_message = f'Bike is already booked from {existing_start.strftime("%Y-%m-%d %H:%M")} to {existing_end.strftime("%Y-%m-%d %H:%M")}'
+                    # Send booking failure notification
+                    send_booking_notification(user_id, 'booking_failure', error_message=error_message)
+                    
                     return {
                         'statusCode': 409,
                         'headers': {
@@ -147,7 +218,8 @@ def lambda_handler(event, context):
                             'Access-Control-Allow-Origin': '*'
                         },
                         'body': json.dumps({
-                            'error': 'Bike is already booked for the requested time period'
+                            'error': error_message,
+                            'message': 'This vehicle is already booked for the selected time period. Please choose different dates or another vehicle.'
                         })
                     }
         except Exception as e:

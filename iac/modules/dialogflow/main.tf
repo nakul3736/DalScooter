@@ -78,6 +78,17 @@ resource "google_dialogflow_cx_entity_type" "navigation_pages" {
   }
 }
 
+# Add user_id entity for UUID
+resource "google_dialogflow_cx_entity_type" "user_id" {
+  parent       = google_dialogflow_cx_agent.agent.id
+  display_name = "user_id"
+  kind         = "KIND_REGEXP"
+  entities {
+    value    = "[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}"
+    synonyms = ["[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}"]
+  }
+}
+
 # Intents
 resource "google_dialogflow_cx_intent" "navigation_intent" {
   parent       = google_dialogflow_cx_agent.agent.id
@@ -87,42 +98,42 @@ resource "google_dialogflow_cx_intent" "navigation_intent" {
   
   training_phrases {
     parts {
-      text = "How do I register?"
+      text = "How do I register? [USERID:14e87418-4061-703b-3598-c39392c660b1]"
     }
     repeat_count = 1
   }
   
   training_phrases {
     parts {
-      text = "Where is the sign up button?"
+      text = "Where is the sign up button? [USERID:14e87418-4061-703b-3598-c39392c660b1]"
     }
     repeat_count = 1
   }
   
   training_phrases {
     parts {
-      text = "How do I login?"
+      text = "How do I login? [USERID:14e87418-4061-703b-3598-c39392c660b1]"
     }
     repeat_count = 1
   }
   
   training_phrases {
     parts {
-      text = "Where can I find bikes?"
+      text = "Where can I find bikes? [USERID:14e87418-4061-703b-3598-c39392c660b1]"
     }
     repeat_count = 1
   }
   
   training_phrases {
     parts {
-      text = "How do I navigate to my profile?"
+      text = "How do I navigate to my profile? [USERID:14e87418-4061-703b-3598-c39392c660b1]"
     }
     repeat_count = 1
   }
   
   training_phrases {
     parts {
-      text = "Show me the catalog"
+      text = "Show me the catalog [USERID:14e87418-4061-703b-3598-c39392c660b1]"
     }
     repeat_count = 1
   }
@@ -130,6 +141,10 @@ resource "google_dialogflow_cx_intent" "navigation_intent" {
   parameters {
     id          = "page"
     entity_type = google_dialogflow_cx_entity_type.navigation_pages.id
+  }
+  parameters {
+    id          = "user_id"
+    entity_type = google_dialogflow_cx_entity_type.user_id.id
   }
 }
 
@@ -141,28 +156,28 @@ resource "google_dialogflow_cx_intent" "get_bike_access_code_intent" {
   
   training_phrases {
     parts {
-      text = "What is my bike access code for booking b749f7b6-aefd-46c7-841f-5e525e197656?"
+      text = "What is my bike access code for booking b749f7b6-aefd-46c7-841f-5e525e197656? [USERID:14e87418-4061-703b-3598-c39392c660b1]"
     }
     repeat_count = 1
   }
   
   training_phrases {
     parts {
-      text = "I need the access code for b749f7b6-aefd-46c7-841f-5e525e197656"
+      text = "I need the access code for b749f7b6-aefd-46c7-841f-5e525e197656 [USERID:14e87418-4061-703b-3598-c39392c660b1]"
     }
     repeat_count = 1
   }
   
   training_phrases {
     parts {
-      text = "How do I unlock my bike? My booking reference is b749f7b6-aefd-46c7-841f-5e525e197656"
+      text = "How do I unlock my bike? My booking reference is b749f7b6-aefd-46c7-841f-5e525e197656 [USERID:14e87418-4061-703b-3598-c39392c660b1]"
     }
     repeat_count = 1
   }
   
   training_phrases {
     parts {
-      text = "Access code for booking reference b749f7b6-aefd-46c7-841f-5e525e197656"
+      text = "Access code for booking reference b749f7b6-aefd-46c7-841f-5e525e197656 [USERID:14e87418-4061-703b-3598-c39392c660b1]"
     }
     repeat_count = 1
   }
@@ -170,6 +185,10 @@ resource "google_dialogflow_cx_intent" "get_bike_access_code_intent" {
   parameters {
     id          = "booking_ref"
     entity_type = google_dialogflow_cx_entity_type.booking_reference.id
+  }
+  parameters {
+    id          = "user_id"
+    entity_type = google_dialogflow_cx_entity_type.user_id.id
   }
 }
 
@@ -181,28 +200,28 @@ resource "google_dialogflow_cx_intent" "franchise_bike_details_intent" {
   
   training_phrases {
     parts {
-      text = "What bike number is booked for b749f7b6-aefd-46c7-841f-5e525e197656?"
+      text = "What bike number is booked for b749f7b6-aefd-46c7-841f-5e525e197656? [USERID:14e87418-4061-703b-3598-c39392c660b1]"
     }
     repeat_count = 1
   }
   
   training_phrases {
     parts {
-      text = "Show me bike details for booking b749f7b6-aefd-46c7-841f-5e525e197656"
+      text = "Show me bike details for booking b749f7b6-aefd-46c7-841f-5e525e197656 [USERID:14e87418-4061-703b-3598-c39392c660b1]"
     }
     repeat_count = 1
   }
   
   training_phrases {
     parts {
-      text = "Which bike is reserved for reference b749f7b6-aefd-46c7-841f-5e525e197656?"
+      text = "Which bike is reserved for reference b749f7b6-aefd-46c7-841f-5e525e197656? [USERID:14e87418-4061-703b-3598-c39392c660b1]"
     }
     repeat_count = 1
   }
   
   training_phrases {
     parts {
-      text = "Get bike info for b749f7b6-aefd-46c7-841f-5e525e197656"
+      text = "Get bike info for b749f7b6-aefd-46c7-841f-5e525e197656 [USERID:14e87418-4061-703b-3598-c39392c660b1]"
     }
     repeat_count = 1
   }
@@ -210,6 +229,10 @@ resource "google_dialogflow_cx_intent" "franchise_bike_details_intent" {
   parameters {
     id          = "booking_ref"
     entity_type = google_dialogflow_cx_entity_type.booking_reference.id
+  }
+  parameters {
+    id          = "user_id"
+    entity_type = google_dialogflow_cx_entity_type.user_id.id
   }
 }
 
@@ -221,35 +244,67 @@ resource "google_dialogflow_cx_intent" "customer_support_intent" {
   
   training_phrases {
     parts {
-      text = "I have a bike issue"
+      text = "I have a bike issue for booking "
+    }
+    parts {
+      text = "b749f7b6-aefd-46c7-841f-5e525e197656"
+      parameter_id = "booking_ref"
+    }
+    parts {
+      text = " [USERID:14e87418-4061-703b-3598-c39392c660b1]"
     }
     repeat_count = 1
   }
-  
   training_phrases {
     parts {
-      text = "I need help with payment problem"
+      text = "I need help with payment problem for booking "
+    }
+    parts {
+      text = "b749f7b6-aefd-46c7-841f-5e525e197656"
+      parameter_id = "booking_ref"
+    }
+    parts {
+      text = " [USERID:14e87418-4061-703b-3598-c39392c660b1]"
     }
     repeat_count = 1
   }
-  
   training_phrases {
     parts {
-      text = "Can you help me with booking issue?"
+      text = "Can you help me with booking issue for booking "
+    }
+    parts {
+      text = "b749f7b6-aefd-46c7-841f-5e525e197656"
+      parameter_id = "booking_ref"
+    }
+    parts {
+      text = " [USERID:14e87418-4061-703b-3598-c39392c660b1]"
     }
     repeat_count = 1
   }
-  
   training_phrases {
     parts {
-      text = "I need support"
+      text = "I need support for booking "
+    }
+    parts {
+      text = "b749f7b6-aefd-46c7-841f-5e525e197656"
+      parameter_id = "booking_ref"
+    }
+    parts {
+      text = " [USERID:14e87418-4061-703b-3598-c39392c660b1]"
     }
     repeat_count = 1
   }
-  
   parameters {
     id          = "concern"
     entity_type = google_dialogflow_cx_entity_type.user_concern.id
+  }
+  parameters {
+    id          = "booking_ref"
+    entity_type = google_dialogflow_cx_entity_type.booking_reference.id
+  }
+  parameters {
+    id          = "user_id"
+    entity_type = google_dialogflow_cx_entity_type.user_id.id
   }
 }
 

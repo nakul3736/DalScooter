@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Calendar, MapPin, Clock, Battery, Star, ChevronRight, Activity, CreditCard, Bell, TrendingUp, AlertCircle, CheckCircle } from 'lucide-react';
+import { Calendar, MapPin, Clock, Battery, Star, ChevronRight, Activity, CreditCard, Bell, TrendingUp, AlertCircle, CheckCircle, MessageCircle } from 'lucide-react';
 import { getUserBookings, getNotifications } from '../../services/apiService';
 
 const CustomerDashboard = ({ user }) => {
@@ -224,6 +224,12 @@ const CustomerDashboard = ({ user }) => {
                 Book Now
               </button>
             </Link>
+
+            <Link to="/support">
+              <button className="bg-gradient-to-r from-green-600 to-teal-600 px-6 py-3 rounded-xl font-semibold hover:from-green-700 hover:to-teal-700 transition-all duration-300 text-white">
+                Support
+              </button>
+            </Link>
           </div>
         </div>
 
@@ -435,7 +441,7 @@ const CustomerDashboard = ({ user }) => {
                 
                 <Link to="/support">
                   <button className="w-full flex items-center space-x-3 p-3 bg-slate-700/50 text-gray-300 rounded-lg hover:bg-slate-600/50 transition-colors">
-                    <Bell size={20} />
+                    <MessageCircle size={20} />
                     <span>Get Support</span>
                     <ChevronRight size={16} className="ml-auto" />
                   </button>

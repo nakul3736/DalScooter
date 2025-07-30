@@ -5,7 +5,7 @@
 
 import { getCurrentUser, fetchAuthSession } from 'aws-amplify/auth';
 
-const API_BASE_URL = process.env.REACT_APP_API_URL || 'YOUR_API_GATEWAY_URL_HERE';
+export const API_BASE_URL = process.env.REACT_APP_API_URL || 'YOUR_API_GATEWAY_URL_HERE';
 
 /**
  * Create authenticated request headers
@@ -52,7 +52,24 @@ const makeRequest = async (url, options = {}) => {
     const response = await fetch(`${API_BASE_URL}${url}`, config);
     
     if (!response.ok) {
-      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+      // Try to get error details from response body
+      let errorMessage = `HTTP ${response.status}: ${response.statusText}`;
+      let errorResponse = null;
+      try {
+        errorResponse = await response.json();
+        if (errorResponse.message) {
+          errorMessage = errorResponse.message;
+        }
+      } catch (parseError) {
+        // If we can't parse the error response, use the status-based message
+      }
+      
+      // Create a custom error with status code and message
+      const error = new Error(errorMessage);
+      error.status = response.status;
+      error.statusText = response.statusText;
+      error.response = errorResponse; // Store the full error response
+      throw error;
     }
     
     const data = await response.json();
@@ -207,6 +224,13 @@ export const getVehicleAccessCode = async (bookingId) => {
   return makeRequest(`/bookings/${bookingId}/access-code`);
 };
 
+/**
+ * Get all bookings (admin/franchise/stats use)
+ */
+export const getAllBookings = async () => {
+  return makeRequest('/bookings/all');
+};
+
 // =============================================================================
 // FEEDBACK SERVICES
 // =============================================================================
@@ -252,5 +276,60 @@ export const getNotifications = async () => {
 export const markNotificationRead = async (notificationId) => {
   return makeRequest(`/notifications/${notificationId}/read`, {
     method: 'POST',
+  });
+};
+
+// =============================================================================
+// MESSAGING SERVICES
+// =============================================================================
+
+/**
+ * Get conversations for a user
+ * @param {string} userId - User ID
+ * @param {string} franchiseId - Optional franchise ID filter
+ * @param {string} status - Optional status filter (open/closed)
+ */
+export const getConversations = async (userId, franchiseId = null, status = null) => {
+  const params = new URLSearchParams();
+  if (userId) params.append('userId', userId);
+  if (franchiseId) params.append('franchiseId', franchiseId);
+  if (status) params.append('status', status);
+  
+  const url = `/conversations${params.toString() ? `?${params.toString()}` : ''}`;
+  return makeRequest(url);
+};
+
+/**
+ * Get messages for a specific conversation
+ * @param {string} conversationId - Conversation ID
+ */
+export const getMessages = async (conversationId) => {
+  return makeRequest(`/messages?conversationId=${conversationId}`);
+};
+
+/**
+ * Send a reply to a conversation
+ * @param {object} messageData - Message data
+ * @param {string} messageData.conversationId - Conversation ID
+ * @param {string} messageData.message - Message content
+ * @param {string} messageData.sender - Sender type (customer/franchise)
+ */
+export const sendReply = async (messageData) => {
+  return makeRequest('/reply', {
+    method: 'POST',
+    body: JSON.stringify(messageData),
+  });
+};
+
+/**
+ * Close a conversation
+ * @param {object} closeData - Close data
+ * @param {string} closeData.conversationId - Conversation ID
+ * @param {string} closeData.closer - Who is closing (customer/franchise)
+ */
+export const closeConversation = async (closeData) => {
+  return makeRequest('/conversations/close', {
+    method: 'POST',
+    body: JSON.stringify(closeData),
   });
 };
