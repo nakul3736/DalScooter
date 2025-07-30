@@ -5,7 +5,7 @@
 
 import { getCurrentUser, fetchAuthSession } from 'aws-amplify/auth';
 
-const API_BASE_URL = process.env.REACT_APP_API_URL || 'YOUR_API_GATEWAY_URL_HERE';
+export const API_BASE_URL = process.env.REACT_APP_API_URL || 'YOUR_API_GATEWAY_URL_HERE';
 
 /**
  * Create authenticated request headers
@@ -52,7 +52,24 @@ const makeRequest = async (url, options = {}) => {
     const response = await fetch(`${API_BASE_URL}${url}`, config);
     
     if (!response.ok) {
-      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+      // Try to get error details from response body
+      let errorMessage = `HTTP ${response.status}: ${response.statusText}`;
+      let errorResponse = null;
+      try {
+        errorResponse = await response.json();
+        if (errorResponse.message) {
+          errorMessage = errorResponse.message;
+        }
+      } catch (parseError) {
+        // If we can't parse the error response, use the status-based message
+      }
+      
+      // Create a custom error with status code and message
+      const error = new Error(errorMessage);
+      error.status = response.status;
+      error.statusText = response.statusText;
+      error.response = errorResponse; // Store the full error response
+      throw error;
     }
     
     const data = await response.json();
@@ -205,6 +222,13 @@ export const cancelBooking = async (bookingId) => {
  */
 export const getVehicleAccessCode = async (bookingId) => {
   return makeRequest(`/bookings/${bookingId}/access-code`);
+};
+
+/**
+ * Get all bookings (admin/franchise/stats use)
+ */
+export const getAllBookings = async () => {
+  return makeRequest('/bookings/all');
 };
 
 // =============================================================================

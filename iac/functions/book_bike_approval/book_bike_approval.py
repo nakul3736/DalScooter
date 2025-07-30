@@ -110,15 +110,13 @@ def lambda_handler(event, context):
             if start_dt < current_time:
                 print('Start date cannot be in the past')
                 continue
-            # Check if bike exists and is available
+            # Check if bike exists
             bike_response = bikes_table.get_item(Key={'bikeId': bike_id})
             bike = bike_response.get('Item')
             if not bike:
                 print('Bike not found')
                 continue
-            if bike.get('status') != 'available':
-                print('Bike is not available for booking')
-                continue
+            
             booking_id = body.get('bookingId')
             # Look up the booking by bookingId
             booking = bookings_table.get_item(Key={'bookingId': booking_id}).get('Item')
@@ -181,16 +179,9 @@ def lambda_handler(event, context):
                 }
             )
             
-            # Update bike status to in-use
-            bikes_table.update_item(
-                Key={'bikeId': bike_id},
-                UpdateExpression='SET #status = :status, updatedAt = :updatedAt',
-                ExpressionAttributeNames={'#status': 'status'},
-                ExpressionAttributeValues={
-                    ':status': 'in-use',
-                    ':updatedAt': datetime.utcnow().isoformat()
-                }
-            )
+            # Don't update bike status to 'in-use' immediately
+            # Bike status should remain 'available' and only change to 'in-use' 
+            # when the actual booking time starts (handled by a separate process)
             
             # Prepare booking data for notification
             booking_data = {
@@ -208,6 +199,6 @@ def lambda_handler(event, context):
             send_booking_notification(user_id, 'booking_success', booking_data=booking_data)
             
             print(f'Booking {booking_id} approved with access code {access_code}')
-            print(f'Bike {bike_id} status updated to in-use')
+            print(f'Bike {bike_id} remains available (status will update when booking starts)')
         except Exception as e:
             print(f'Error processing booking request: {str(e)}') 

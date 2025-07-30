@@ -2,10 +2,12 @@ import React, { useState, useEffect } from 'react';
 import { Plus, Edit, Trash2, AlertCircle, CheckCircle, Battery, MapPin, Clock, Bike } from 'lucide-react';
 import BikeFormModal from './BikeFormModal';
 import ConfirmationModal from './ConfirmationModal';
-import { getFranchiseBikes, createBike, updateBike, deleteBike } from '../../services/apiService';
+import { getFranchiseBikes, createBike, updateBike, deleteBike, getAllBookings, getUserBookings } from '../../services/apiService';
+import { getBikeConflictMessage, isNetworkError, getNetworkErrorMessage } from '../../utils/errorMessages';
 
 const BikeManagement = ({ user }) => {
   const [bikes, setBikes] = useState([]);
+  const [allBookings, setAllBookings] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isFormModalOpen, setIsFormModalOpen] = useState(false);
   const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
@@ -15,22 +17,131 @@ const BikeManagement = ({ user }) => {
   const [message, setMessage] = useState({ type: '', text: '' });
 
   useEffect(() => {
-    loadBikes();
+    loadBikesAndBookings();
   }, []);
 
-  const loadBikes = async () => {
+  // Helper: Check if bike is in use now (using passed data)
+  const isBikeInUseNowWithData = (bikeId, bookingsData) => {
+    const now = new Date();
+    return bookingsData.some(booking => {
+      if (booking.bikeId !== bikeId || booking.status !== 'active') return false;
+      
+      // Parse dates properly
+      const startDate = new Date(booking.startDate);
+      const endDate = new Date(booking.endDate);
+      
+      // Check if current time is between start and end
+      return startDate <= now && now <= endDate;
+    });
+  };
+
+  // Helper: Check if bike is in use now (using state)
+  const isBikeInUseNow = (bikeId) => {
+    const now = new Date();
+    return allBookings.some(booking => {
+      if (booking.bikeId !== bikeId || booking.status !== 'active') return false;
+      
+      // Parse dates properly
+      const startDate = new Date(booking.startDate);
+      const endDate = new Date(booking.endDate);
+      
+      // Check if current time is between start and end
+      return startDate <= now && now <= endDate;
+    });
+  };
+
+  // Test function for debugging real-time status
+  const testRealTimeStatus = () => {
+    console.log('=== Testing Real-Time Status ===');
+    console.log('All bookings:', allBookings);
+    console.log('Bikes:', bikes);
+    
+    const now = new Date();
+    console.log('Current time:', now.toISOString());
+    
+    bikes.forEach(bike => {
+      const isInUse = isBikeInUseNow(bike.bikeId);
+      console.log(`Bike ${bike.bikeId} (${bike.name}):`);
+      console.log(`  - Database status: ${bike.status}`);
+      console.log(`  - Real-time status: ${bike.realTimeStatus}`);
+      console.log(`  - Is in use now: ${isInUse}`);
+      
+      // Find active bookings for this bike
+      const bikeBookings = allBookings.filter(booking => 
+        booking.bikeId === bike.bikeId && booking.status === 'active'
+      );
+      console.log(`  - Active bookings:`, bikeBookings);
+      
+      bikeBookings.forEach(booking => {
+        const startDate = new Date(booking.startDate);
+        const endDate = new Date(booking.endDate);
+        const isCurrentlyActive = startDate <= now && now <= endDate;
+        console.log(`    Booking ${booking.bookingId}: ${startDate.toISOString()} to ${endDate.toISOString()}, currently active: ${isCurrentlyActive}`);
+      });
+    });
+  };
+
+  const loadBikesAndBookings = async () => {
     try {
       setIsLoading(true);
-      setMessage({ type: 'info', text: 'Loading bikes...' });
+      setMessage({ type: 'info', text: 'Loading bikes and bookings...' });
+      
+      // Load bookings first
+      let allBookingsData = [];
+      try {
+        const bookingsData = await getAllBookings();
+        allBookingsData = bookingsData.bookings || [];
+        console.log('Loaded all bookings for status calculation:', allBookingsData.length);
+      } catch (error) {
+        console.log('Could not load all bookings, trying user bookings:', error);
+        try {
+          // Fallback to user bookings if getAllBookings fails
+          const userBookingsResponse = await getUserBookings();
+          allBookingsData = userBookingsResponse.bookings || userBookingsResponse || [];
+          console.log('Loaded user bookings as fallback:', allBookingsData.length);
+        } catch (userBookingError) {
+          console.log('Could not load any bookings:', userBookingError);
+          allBookingsData = [];
+        }
+      }
+      
+      // Log active bookings for debugging
+      const activeBookings = allBookingsData.filter(booking => booking.status === 'active');
+      console.log('Active bookings:', activeBookings);
+      
+      // Log current time for debugging
+      const now = new Date();
+      console.log('Current time:', now.toISOString());
+      
+      // Log which bookings are currently active
+      activeBookings.forEach(booking => {
+        const startDate = new Date(booking.startDate);
+        const endDate = new Date(booking.endDate);
+        const isCurrentlyActive = startDate <= now && now <= endDate;
+        console.log(`Booking ${booking.bookingId} for bike ${booking.bikeId}: ${startDate.toISOString()} to ${endDate.toISOString()}, currently active: ${isCurrentlyActive}`);
+      });
+      
+      // Set bookings first so state is updated
+      setAllBookings(allBookingsData);
       
       // Try to get bikes from API
       const response = await getFranchiseBikes();
       
       // Handle different response formats
       const bikesData = response.bikes || response || [];
-      setBikes(bikesData);
       
-        setMessage({ type: 'success', text: 'Bikes loaded successfully!' });
+      // Transform bikes to show real-time availability using the bookings data directly
+      const transformedBikes = bikesData.map(bike => {
+        const isInUse = isBikeInUseNowWithData(bike.bikeId, allBookingsData);
+        console.log(`Bike ${bike.bikeId} (${bike.name}): isInUse = ${isInUse}`);
+        return {
+          ...bike,
+          realTimeStatus: isInUse ? 'in-use' : 'available'
+        };
+      });
+      
+      setBikes(transformedBikes);
+      setMessage({ type: 'success', text: 'Bikes loaded successfully!' });
     } catch (error) {
       console.error('Error loading bikes:', error);
       
@@ -61,6 +172,16 @@ const BikeManagement = ({ user }) => {
 
   const loadDemoBikes = (warningMessage) => {
     setBikes([
+      {
+        bikeId: 'demo-1',
+        name: 'Demo Electric Scooter',
+        type: 'scooter',
+        status: 'available',
+        realTimeStatus: 'available',
+        location: 'Demo Location',
+        pricePerHour: '15.00',
+        description: 'Demo electric scooter for testing'
+      }
     ]);
     setMessage({ 
       type: 'warning', 
@@ -88,53 +209,73 @@ const BikeManagement = ({ user }) => {
       setIsSubmitting(true);
       
       if (editingBike) {
-
-          const response = await updateBike(editingBike.bikeId, bikeData);
-          setBikes(prev => prev.map(bike => 
-            bike.bikeId === editingBike.bikeId 
-              ? { ...bike, ...response.bike }
-              : bike
-          ));
-          setMessage({ type: 'success', text: 'Bike updated successfully!' });
-        
+        const response = await updateBike(editingBike.bikeId, bikeData);
+        setBikes(prev => prev.map(bike => 
+          bike.bikeId === editingBike.bikeId 
+            ? { ...bike, ...response.bike }
+            : bike
+        ));
+        setMessage({ type: 'success', text: 'Bike updated successfully!' });
       } else {
-
-          console.log('Creating bike with data:', bikeData);
-          const response = await createBike(bikeData);
-          setBikes(prev => [response.bike, ...prev]);
-          setMessage({ type: 'success', text: 'Bike created successfully!' });
-        
+        const response = await createBike(bikeData);
+        setBikes(prev => [...prev, response.bike]);
+        setMessage({ type: 'success', text: 'Bike created successfully!' });
       }
       
       setIsFormModalOpen(false);
-      setEditingBike(null);
+      
+      // Refresh bikes and bookings to update real-time status
+      setTimeout(() => {
+        loadBikesAndBookings();
+      }, 1000);
+      
     } catch (error) {
-      console.error('Error submitting bike:', error);
-      setMessage({ 
-        type: 'error', 
-        text: error.message || 'Failed to save bike. Please try again.' 
-      });
+      console.error('Error saving bike:', error);
+      
+      let errorMessage = 'Failed to save bike. Please try again.';
+      
+      if (error.response && error.response.message) {
+        errorMessage = error.response.message;
+      } else if (error.message) {
+        errorMessage = error.message;
+      }
+      
+      setMessage({ type: 'error', text: errorMessage });
     } finally {
       setIsSubmitting(false);
     }
   };
 
   const handleConfirmDelete = async () => {
+    if (!deletingBike) return;
+    
     try {
       setIsSubmitting(true);
       
-        await deleteBike(deletingBike.bikeId);
-        setBikes(prev => prev.filter(bike => bike.bikeId !== deletingBike.bikeId));
-        setMessage({ type: 'success', text: 'Bike deleted successfully!' });
+      await deleteBike(deletingBike.bikeId);
+      setBikes(prev => prev.filter(bike => bike.bikeId !== deletingBike.bikeId));
+      setMessage({ type: 'success', text: 'Bike deleted successfully!' });
       
       setIsConfirmModalOpen(false);
       setDeletingBike(null);
+      
+      // Refresh bikes and bookings to update real-time status
+      setTimeout(() => {
+        loadBikesAndBookings();
+      }, 1000);
+      
     } catch (error) {
       console.error('Error deleting bike:', error);
-      setMessage({ 
-        type: 'error', 
-        text: error.message || 'Failed to delete bike. Please try again.' 
-      });
+      
+      let errorMessage = 'Failed to delete bike. Please try again.';
+      
+      if (error.response && error.response.message) {
+        errorMessage = error.response.message;
+      } else if (error.message) {
+        errorMessage = error.message;
+      }
+      
+      setMessage({ type: 'error', text: errorMessage });
     } finally {
       setIsSubmitting(false);
     }
@@ -143,9 +284,10 @@ const BikeManagement = ({ user }) => {
   const getStatusColor = (status) => {
     switch (status) {
       case 'available': return 'bg-green-500/20 text-green-400 border-green-500/30';
+      case 'in-use': return 'bg-red-500/20 text-red-400 border-red-500/30';
       case 'active': return 'bg-blue-500/20 text-blue-400 border-blue-500/30';
       case 'maintenance': return 'bg-orange-500/20 text-orange-400 border-orange-500/30';
-      case 'offline': return 'bg-red-500/20 text-red-400 border-red-500/30';
+      case 'offline': return 'bg-gray-500/20 text-gray-400 border-gray-500/30';
       default: return 'bg-gray-500/20 text-gray-400 border-gray-500/30';
     }
   };
@@ -179,6 +321,24 @@ const BikeManagement = ({ user }) => {
           <p className="text-gray-400">Manage your fleet of bikes</p>
         </div>
         <div className="flex items-center space-x-3">
+          {process.env.NODE_ENV === 'development' && (
+            <button
+              onClick={testRealTimeStatus}
+              className="bg-gradient-to-r from-yellow-600 to-orange-600 px-4 py-3 rounded-xl font-semibold hover:from-yellow-700 hover:to-orange-700 transition-all duration-300 text-white flex items-center space-x-2"
+              title="Debug real-time status"
+            >
+              <span>Debug</span>
+            </button>
+          )}
+          <button
+            onClick={loadBikesAndBookings}
+            disabled={isLoading}
+            className="bg-gradient-to-r from-blue-600 to-purple-600 px-4 py-3 rounded-xl font-semibold hover:from-blue-700 hover:to-purple-700 transition-all duration-300 text-white flex items-center space-x-2 disabled:opacity-50"
+            title="Refresh bike status"
+          >
+            <div className={`w-4 h-4 border-2 border-white border-t-transparent rounded-full ${isLoading ? 'animate-spin' : ''}`}></div>
+            <span>Refresh</span>
+          </button>
           <button
             onClick={handleCreateBike}
             className="bg-gradient-to-r from-green-600 to-teal-600 px-6 py-3 rounded-xl font-semibold hover:from-green-700 hover:to-teal-700 transition-all duration-300 text-white flex items-center space-x-2"
@@ -211,6 +371,24 @@ const BikeManagement = ({ user }) => {
 
       {/* Bikes List */}
       <div className="bg-gradient-to-r from-slate-800/50 to-slate-700/50 backdrop-blur-sm rounded-2xl border border-slate-600/20 overflow-hidden">
+        {/* Status Legend */}
+        <div className="p-4 border-b border-slate-600/20 bg-slate-700/30">
+          <div className="flex items-center justify-center space-x-6">
+            <div className="flex items-center space-x-2">
+              <div className="w-3 h-3 rounded-full bg-green-500"></div>
+              <span className="text-sm text-gray-300">Available</span>
+            </div>
+            <div className="flex items-center space-x-2">
+              <div className="w-3 h-3 rounded-full bg-red-500"></div>
+              <span className="text-sm text-gray-300">Currently In Use</span>
+            </div>
+            <div className="flex items-center space-x-2">
+              <div className="w-3 h-3 rounded-full bg-blue-500"></div>
+              <span className="text-sm text-gray-300">Database Status</span>
+            </div>
+          </div>
+        </div>
+        
         {isLoading ? (
           <div className="flex items-center justify-center h-64">
             <div className="text-center">
@@ -262,8 +440,17 @@ const BikeManagement = ({ user }) => {
                         </div>
                       </td>
                       <td className="p-4">
-                        <div className={`inline-flex px-3 py-1 rounded-full text-xs font-medium border ${getStatusColor(bike.status)}`}>
-                          {bike.status}
+                        <div className="space-y-1">
+                          {/* Real-time status (primary) */}
+                          <div className={`inline-flex px-3 py-1 rounded-full text-xs font-medium border ${getStatusColor(bike.realTimeStatus)}`}>
+                            {bike.realTimeStatus === 'in-use' ? 'Currently In Use' : 'Available'}
+                          </div>
+                          {/* Database status (secondary, smaller) */}
+                          {bike.realTimeStatus !== bike.status && (
+                            <div className="text-xs text-gray-400">
+                              DB: {bike.status}
+                            </div>
+                          )}
                         </div>
                       </td>
                       <td className="p-4">

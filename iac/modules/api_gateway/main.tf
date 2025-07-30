@@ -90,6 +90,12 @@ locals {
       lambda_key  = "notification_service"
       resource_id = aws_api_gateway_resource.notifications.id
     }
+    "get_all_bookings" = {
+      path        = "bookings/all"
+      method      = "GET"
+      lambda_key  = "get_all_bookings"
+      resource_id = aws_api_gateway_resource.bookings_all.id
+    }
   }
 
   # Define unique resources for OPTIONS methods
@@ -137,6 +143,10 @@ locals {
     "notifications" = {
       resource_id = aws_api_gateway_resource.notifications.id
       methods     = ["POST"]
+    }
+    "bookings_all" = {
+      resource_id = aws_api_gateway_resource.bookings_all.id
+      methods     = ["GET", "OPTIONS"]
     }
   }
 }
@@ -214,6 +224,12 @@ resource "aws_api_gateway_resource" "notifications" {
   rest_api_id = aws_api_gateway_rest_api.api.id
   parent_id   = aws_api_gateway_rest_api.api.root_resource_id
   path_part   = "notifications"
+}
+
+resource "aws_api_gateway_resource" "bookings_all" {
+  rest_api_id = aws_api_gateway_rest_api.api.id
+  parent_id   = aws_api_gateway_resource.bookings.id
+  path_part   = "all"
 }
 
 # Dynamic API Gateway methods and integrations

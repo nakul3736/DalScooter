@@ -92,15 +92,23 @@ def lambda_handler(event, context):
                 })
             }
         
-        # Check for active bookings before allowing edit
+        # Check for currently active bookings before allowing edit
         bookings_table = dynamodb.Table(os.environ['BOOKINGS_TABLE'])
         try:
+            now = datetime.utcnow()
             bookings_response = bookings_table.scan(
                 FilterExpression=boto3.dynamodb.conditions.Attr('bikeId').eq(bike_id) & \
-                                boto3.dynamodb.conditions.Attr('status').eq('active')
+                                 boto3.dynamodb.conditions.Attr('status').eq('active')
             )
             active_bookings = bookings_response.get('Items', [])
-            if active_bookings:
+            in_use = False
+            for booking in active_bookings:
+                start = datetime.fromisoformat(booking['startDate'].replace('Z', '+00:00'))
+                end = datetime.fromisoformat(booking['endDate'].replace('Z', '+00:00'))
+                if start <= now <= end:
+                    in_use = True
+                    break
+            if in_use:
                 return {
                     'statusCode': 409,
                     'headers': {
@@ -108,8 +116,8 @@ def lambda_handler(event, context):
                         'Access-Control-Allow-Origin': '*'
                     },
                     'body': json.dumps({
-                        'error': 'Cannot edit bike with active bookings. Please wait for bookings to complete or cancel them first.',
-                        'activeBookings': len(active_bookings)
+                        'error': 'Cannot edit bike while it is currently in use.',
+                        'message': 'Cannot modify this bike as it is currently in use. Please try again later.'
                     })
                 }
         except Exception as e:

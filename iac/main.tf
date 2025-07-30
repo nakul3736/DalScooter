@@ -166,6 +166,7 @@ module "api_gateway" {
     get_messages = module.lambda_get_messages.lambda_arn
     close_conversation = module.lambda_close_conversation.lambda_arn
     notification_service = module.lambda_notification_service.lambda_arn
+    get_all_bookings = module.lambda_get_all_bookings.lambda_arn
   }
   depends_on = [
     module.lambda_get_bikes,
@@ -181,7 +182,8 @@ module "api_gateway" {
     module.lambda_get_conversations,
     module.lambda_get_messages,
     module.lambda_close_conversation,
-    module.lambda_notification_service
+    module.lambda_notification_service,
+    module.lambda_get_all_bookings
   ]
   stage_name = "dev"
   aws_region = var.aws_region
@@ -267,6 +269,7 @@ output "lambda_functions" {
     get_messages = module.lambda_get_messages.lambda_arn
     close_conversation = module.lambda_close_conversation.lambda_arn
     notification_service = module.lambda_notification_service.lambda_arn
+    get_all_bookings = module.lambda_get_all_bookings.lambda_arn
   }
 }
 
@@ -371,5 +374,11 @@ module "lambda_notification_service" {
   suffix              = var.resource_suffix
   user_notifications_table_name = module.dynamodb.table_names["user_notifications"]
   user_notifications_table_arn  = module.dynamodb.table_arns["user_notifications"]
+}
+
+module "lambda_get_all_bookings" {
+  source              = "./lambda_functions/get_all_bookings"
+  bookings_table_name = module.dynamodb.table_names["bookings"]
+  bookings_table_arn  = module.dynamodb.table_arns["bookings"]
 }
 

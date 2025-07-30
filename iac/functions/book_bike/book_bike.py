@@ -177,7 +177,7 @@ def lambda_handler(event, context):
                 })
             }
         
-        # Check if bike exists and is available
+        # Check if bike exists
         bike_response = bikes_table.get_item(Key={'bikeId': bike_id})
         bike = bike_response.get('Item')
         
@@ -193,19 +193,7 @@ def lambda_handler(event, context):
                 })
             }
         
-        if bike.get('status') != 'available':
-            return {
-                'statusCode': 409,
-                'headers': {
-                    'Content-Type': 'application/json',
-                    'Access-Control-Allow-Origin': '*'
-                },
-                'body': json.dumps({
-                    'error': 'Bike is not available for booking'
-                })
-            }
-        
-        # Check for conflicting bookings
+        # Check for conflicting bookings with ALL active bookings (not just current ones)
         try:
             bookings_response = bookings_table.scan(
                 FilterExpression=boto3.dynamodb.conditions.Attr('bikeId').eq(bike_id) & 
@@ -219,7 +207,7 @@ def lambda_handler(event, context):
                 
                 # Check for overlap
                 if (start_dt < existing_end and end_dt > existing_start):
-                    error_message = 'Bike is already booked for the requested time period'
+                    error_message = f'Bike is already booked from {existing_start.strftime("%Y-%m-%d %H:%M")} to {existing_end.strftime("%Y-%m-%d %H:%M")}'
                     # Send booking failure notification
                     send_booking_notification(user_id, 'booking_failure', error_message=error_message)
                     
@@ -230,7 +218,8 @@ def lambda_handler(event, context):
                             'Access-Control-Allow-Origin': '*'
                         },
                         'body': json.dumps({
-                            'error': error_message
+                            'error': error_message,
+                            'message': 'This vehicle is already booked for the selected time period. Please choose different dates or another vehicle.'
                         })
                     }
         except Exception as e:

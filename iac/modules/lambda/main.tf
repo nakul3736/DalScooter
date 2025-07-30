@@ -84,7 +84,6 @@ resource "aws_iam_role_policy" "sns_access" {
 }
 
 resource "aws_iam_role_policy" "sqs_send_access" {
-  count  = var.incoming_messages_queue_arn != "" ? 1 : 0
   name   = "sqs_send_access_policy-${var.suffix}"
   role   = aws_iam_role.lambda_exec.id
   policy = jsonencode({
@@ -92,7 +91,7 @@ resource "aws_iam_role_policy" "sqs_send_access" {
     Statement = [{
       Effect = "Allow",
       Action = ["sqs:SendMessage"],
-      Resource = var.incoming_messages_queue_arn
+      Resource = var.incoming_messages_queue_arn != "" ? var.incoming_messages_queue_arn : "*"
     }]
   })
 }

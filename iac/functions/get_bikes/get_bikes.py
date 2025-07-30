@@ -35,7 +35,7 @@ def lambda_handler(event, context):
     try:
         # Extract user information from the event (assumes middleware adds this)
         user_role = event.get('requestContext', {}).get('authorizer', {}).get('claims',{}).get('custom:user_type')
-        print(user_role)
+        print(f"User role: {user_role}")
         print(event)
         
         # Get query parameters for filtering (optional)
