@@ -19,6 +19,7 @@ resource "aws_lambda_function" "dialogflow_webhook" {
       BOOKING_TABLE      = var.dynamodb_table_name
       AWS_ACCOUNT_ID     = data.aws_caller_identity.current.account_id
       INCOMING_MESSAGES_QUEUE_URL = var.incoming_messages_queue_url
+      USER_NOTIFICATIONS_TABLE_NAME = var.user_notifications_table_name
     }
   }
 
@@ -72,14 +73,18 @@ resource "aws_iam_role_policy" "sns_access" {
     Statement = [{
       Effect = "Allow"
       Action = [
-        "sns:Publish"
+        "sns:Publish",
+        "sns:CreateTopic",
+        "sns:Subscribe",
+        "sns:TagResource"
       ]
-      Resource = "arn:aws:sns:${var.aws_region}:${data.aws_caller_identity.current.account_id}:FranchiseSupportTopic"
+      Resource = "*"
     }]
   })
 }
 
 resource "aws_iam_role_policy" "sqs_send_access" {
+  count  = var.incoming_messages_queue_arn != "" ? 1 : 0
   name   = "sqs_send_access_policy-${var.suffix}"
   role   = aws_iam_role.lambda_exec.id
   policy = jsonencode({
@@ -130,6 +135,12 @@ variable "incoming_messages_queue_arn" {
   description = "ARN of the SQS queue for incoming customer support messages"
   type        = string
   default     = ""
+}
+
+variable "user_notifications_table_name" {
+  description = "Name of the DynamoDB table for user notifications"
+  type        = string
+  default     = "UserNotifications"
 }
 
 output "lambda_arn" {

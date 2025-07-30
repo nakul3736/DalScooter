@@ -7,6 +7,7 @@ module "lambda_dialogflow_webhook" {
   dynamodb_table_name = var.dynamodb_table_name
   incoming_messages_queue_url = var.incoming_messages_queue_url
   incoming_messages_queue_arn = var.incoming_messages_queue_arn
+  user_notifications_table_name = var.user_notifications_table_name
 }
 
 variable "suffix" {
@@ -41,6 +42,11 @@ variable "incoming_messages_queue_url" {
 
 variable "incoming_messages_queue_arn" {
   description = "ARN of the SQS queue for incoming customer support messages"
+  type        = string
+}
+
+variable "user_notifications_table_name" {
+  description = "Name of the DynamoDB table for user notifications"
   type        = string
 }
 

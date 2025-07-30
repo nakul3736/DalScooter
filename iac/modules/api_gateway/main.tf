@@ -84,6 +84,12 @@ locals {
       lambda_key  = "close_conversation"
       resource_id = aws_api_gateway_resource.conversations_close.id
     }
+    "notification_service" = {
+      path        = "notifications"
+      method      = "POST"
+      lambda_key  = "notification_service"
+      resource_id = aws_api_gateway_resource.notifications.id
+    }
   }
 
   # Define unique resources for OPTIONS methods
@@ -126,6 +132,10 @@ locals {
     }
     "conversations_close" = {
       resource_id = aws_api_gateway_resource.conversations_close.id
+      methods     = ["POST"]
+    }
+    "notifications" = {
+      resource_id = aws_api_gateway_resource.notifications.id
       methods     = ["POST"]
     }
   }
@@ -198,6 +208,12 @@ resource "aws_api_gateway_resource" "conversations_close" {
   rest_api_id = aws_api_gateway_rest_api.api.id
   parent_id   = aws_api_gateway_resource.conversations.id
   path_part   = "close"
+}
+
+resource "aws_api_gateway_resource" "notifications" {
+  rest_api_id = aws_api_gateway_rest_api.api.id
+  parent_id   = aws_api_gateway_rest_api.api.root_resource_id
+  path_part   = "notifications"
 }
 
 # Dynamic API Gateway methods and integrations

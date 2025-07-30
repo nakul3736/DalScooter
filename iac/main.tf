@@ -31,6 +31,7 @@ module "dynamodb" {
     dalscooter-user-security = { hash_key = "user_id", attribute_type = "S" }
     chat_log = { hash_key = "messageId", attribute_type = "S" }
     conversation_table = { hash_key = "conversationId", attribute_type = "S" }
+    user_notifications = { hash_key = "userId", attribute_type = "S" }
   }
   suffix    = var.resource_suffix
   depends_on = [module.vpc]
@@ -51,6 +52,7 @@ module "lambda_dialogflow_webhook" {
   dynamodb_table_name = module.dynamodb.table_arns["bookings"]
   incoming_messages_queue_url = aws_sqs_queue.incoming_messages_queue.url
   incoming_messages_queue_arn = aws_sqs_queue.incoming_messages_queue.arn
+  user_notifications_table_name = module.dynamodb.table_names["user_notifications"]
   depends_on = [
     aws_sqs_queue.incoming_messages_queue
   ]
@@ -101,6 +103,8 @@ module "lambda_book_bike" {
   bookings_table_arn  = module.dynamodb.table_arns["bookings"]
   booking_request_queue_url = aws_sqs_queue.booking_request_queue.id
   booking_request_queue_arn = aws_sqs_queue.booking_request_queue.arn
+  user_notifications_table_name = module.dynamodb.table_names["user_notifications"]
+  user_notifications_table_arn = module.dynamodb.table_arns["user_notifications"]
 }
 
 module "lambda_book_bike_approval" {
@@ -109,6 +113,8 @@ module "lambda_book_bike_approval" {
   bikes_table_name          = module.dynamodb.table_names["bikes"]
   bookings_table_name       = module.dynamodb.table_names["bookings"]
   booking_request_queue_arn = aws_sqs_queue.booking_request_queue.arn
+  user_notifications_table_name = module.dynamodb.table_names["user_notifications"]
+  user_notifications_table_arn = module.dynamodb.table_arns["user_notifications"]
 }
 
 module "lambda_cancel_booking" {
@@ -143,14 +149,15 @@ module "lambda_frontend_chatbot" {
 }
 
 module "api_gateway" {
-  source     = "./modules/api_gateway"
-  suffix     = var.resource_suffix
+  source              = "./modules/api_gateway"
+  suffix              = var.resource_suffix
   lambda_arns = {
+    get_bikes = module.lambda_get_bikes.lambda_arn
     create_bike = module.lambda_create_bike.lambda_arn
     edit_bike = module.lambda_edit_bike.lambda_arn
-    get_bikes = module.lambda_get_bikes.lambda_arn
     delete_bike = module.lambda_delete_bike.lambda_arn
     book_bike = module.lambda_book_bike.lambda_arn
+    get_user_bookings = module.lambda_get_user_bookings.lambda_arn
     cancel_booking = module.lambda_cancel_booking.lambda_arn
     frontend_chatbot = module.lambda_frontend_chatbot.lambda_arn
     dialogflow_webhook = module.lambda_dialogflow_webhook.lambda_arn
@@ -158,31 +165,35 @@ module "api_gateway" {
     get_conversations = module.lambda_get_conversations.lambda_arn
     get_messages = module.lambda_get_messages.lambda_arn
     close_conversation = module.lambda_close_conversation.lambda_arn
-    get_user_bookings = module.lambda_get_user_bookings.lambda_arn
+    notification_service = module.lambda_notification_service.lambda_arn
   }
-  stage_name = "dev"
-  aws_region = var.aws_region
-  cognito_user_pool_arn = module.cognito.user_pool_arn
   depends_on = [
+    module.lambda_get_bikes,
     module.lambda_create_bike,
     module.lambda_edit_bike,
-    module.lambda_get_bikes,
     module.lambda_delete_bike,
     module.lambda_book_bike,
+    module.lambda_get_user_bookings,
     module.lambda_cancel_booking,
+    module.lambda_frontend_chatbot,
     module.lambda_dialogflow_webhook,
     module.lambda_reply_to_customer,
     module.lambda_get_conversations,
     module.lambda_get_messages,
     module.lambda_close_conversation,
-    module.lambda_frontend_chatbot
+    module.lambda_notification_service
   ]
+  stage_name = "dev"
+  aws_region = var.aws_region
+  cognito_user_pool_arn = module.cognito.user_pool_arn
 }
 
 module "cognito" {
   source          = "./modules/cognito"
   user_pool_name  = "dalscooter-user-pool-basic"
   dalscooter_user_security_table_arn = module.dynamodb.table_arns["dalscooter-user-security"]
+  user_notifications_table_name = module.dynamodb.table_names["user_notifications"]
+  user_notifications_table_arn = module.dynamodb.table_arns["user_notifications"]
 }
 
 resource "aws_sqs_queue" "booking_request_queue" {
@@ -247,12 +258,15 @@ output "lambda_functions" {
     get_bikes = module.lambda_get_bikes.lambda_arn
     delete_bike = module.lambda_delete_bike.lambda_arn
     book_bike = module.lambda_book_bike.lambda_arn
+    get_user_bookings = module.lambda_get_user_bookings.lambda_arn
     cancel_booking = module.lambda_cancel_booking.lambda_arn
-    lambda_dialogflow_webhook = module.lambda_dialogflow_webhook.lambda_arn
+    frontend_chatbot = module.lambda_frontend_chatbot.lambda_arn
+    dialogflow_webhook = module.lambda_dialogflow_webhook.lambda_arn
     reply_to_customer = module.lambda_reply_to_customer.lambda_arn
     get_conversations = module.lambda_get_conversations.lambda_arn
     get_messages = module.lambda_get_messages.lambda_arn
     close_conversation = module.lambda_close_conversation.lambda_arn
+    notification_service = module.lambda_notification_service.lambda_arn
   }
 }
 
@@ -350,5 +364,12 @@ module "lambda_close_conversation" {
   suffix              = var.resource_suffix
   conversation_table_name = module.dynamodb.table_names["conversation_table"]
   conversation_table_arn  = module.dynamodb.table_arns["conversation_table"]
+}
+
+module "lambda_notification_service" {
+  source              = "./lambda_functions/notification_service"
+  suffix              = var.resource_suffix
+  user_notifications_table_name = module.dynamodb.table_names["user_notifications"]
+  user_notifications_table_arn  = module.dynamodb.table_arns["user_notifications"]
 }
 

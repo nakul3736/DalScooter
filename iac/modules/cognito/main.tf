@@ -2,6 +2,8 @@ provider "aws" {
   region = "us-east-1" # adjust to your region
 }
 
+data "aws_caller_identity" "current" {}
+
 ##############################
 # Archive Lambda functions
 ##############################
@@ -67,6 +69,7 @@ resource "aws_lambda_function" "define_auth_challenge" {
   environment {
     variables = {
       USER_SECURITY_TABLE = var.dalscooter_user_security_table_arn
+      USER_NOTIFICATIONS_TABLE_NAME = var.user_notifications_table_name
     }
   }
 }
@@ -109,6 +112,7 @@ resource "aws_lambda_function" "post_confirmation_auth_challenge" {
   environment {
     variables = {
       USER_SECURITY_TABLE = var.dalscooter_user_security_table_arn
+      USER_NOTIFICATIONS_TABLE_NAME = var.user_notifications_table_name
     }
   }
 }
@@ -245,7 +249,10 @@ resource "aws_iam_role_policy" "lambda_dynamodb_policy" {
           "dynamodb:BatchGetItem",
           "dynamodb:BatchWriteItem"
         ],
-        Resource = var.dalscooter_user_security_table_arn
+        Resource = [
+          var.dalscooter_user_security_table_arn,
+          var.user_notifications_table_arn
+        ]
       }
     ]
   })
@@ -269,4 +276,36 @@ resource "aws_iam_role_policy" "lambda_cognito_policy" {
       }
     ]
   })
+}
+
+resource "aws_iam_role_policy" "lambda_sns_policy" {
+  name = "lambda-sns-policy"
+  role = aws_iam_role.lambda_exec_role.id
+
+  policy = jsonencode({
+    Version = "2012-10-17",
+    Statement = [
+      {
+        Effect = "Allow",
+        Action = [
+          "sns:Publish",
+          "sns:CreateTopic",
+          "sns:Subscribe",
+          "sns:TagResource"
+        ],
+        Resource = "*"
+      }
+    ]
+  })
+}
+
+variable "user_notifications_table_name" {
+  description = "Name of the DynamoDB table for user notifications"
+  type        = string
+  default     = "user_notifications"
+}
+
+variable "user_notifications_table_arn" {
+  description = "ARN of the DynamoDB table for user notifications"
+  type        = string
 }
