@@ -78,7 +78,6 @@ const MFAChallenge = ({ authSession, userEmail, onSuccess, onBack }) => {
       }
       
     } catch (error) {
-      console.error('Security question error:', error);
       setErrors({ securityAnswer: error.message });
     } finally {
       setIsSubmitting(false);

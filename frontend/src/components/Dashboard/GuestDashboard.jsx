@@ -47,7 +47,6 @@ const GuestDashboard = () => {
       ];
       setPopularLocations(locations);
     } catch (error) {
-      console.error('Error loading featured vehicles:', error);
       setFeaturedVehicles([]);
       setPopularLocations([]);
     } finally {

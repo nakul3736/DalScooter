@@ -128,7 +128,6 @@ const Contact = () => {
       });
       
     } catch (error) {
-      console.error('Contact form error:', error);
       setErrors({ submit: 'Failed to send message. Please try again.' });
     } finally {
       setIsSubmitting(false);

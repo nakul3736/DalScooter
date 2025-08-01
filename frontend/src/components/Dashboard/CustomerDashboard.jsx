@@ -15,7 +15,6 @@ const CustomerDashboard = ({ user }) => {
     loadDashboardData();
     
     const interval = setInterval(() => {
-      console.log('Auto-refreshing dashboard to check for expired bookings...');
       loadDashboardData();
     }, 120000);
     
@@ -29,7 +28,6 @@ const CustomerDashboard = ({ user }) => {
       // Load user bookings
       const bookingsResponse = await getUserBookings();
       const bookings = bookingsResponse.bookings || bookingsResponse || [];
-      console.log('Dashboard - Loaded bookings:', bookings);
       
       const activeBookings = bookings.filter(booking => 
         booking.status === 'active' || booking.status === 'pending'
@@ -40,7 +38,6 @@ const CustomerDashboard = ({ user }) => {
         const userNotifications = await getNotifications();
         setNotifications(userNotifications || []);
       } catch (error) {
-        console.log('Notifications not available:', error);
         setNotifications([]);
       }
       
@@ -68,7 +65,6 @@ const CustomerDashboard = ({ user }) => {
       setRecentActivity(recentActivity);
       
     } catch (error) {
-      console.error('Error loading dashboard data:', error);
       setMessage({ type: 'error', text: 'Failed to load dashboard data. Please try again.' });
       // Set empty states on error
       setActiveBookings([]);

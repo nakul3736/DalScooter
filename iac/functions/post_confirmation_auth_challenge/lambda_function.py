@@ -23,14 +23,20 @@ def lambda_handler(event, context):
         # Get table names from environment variables
         security_table_name = os.environ.get('USER_SECURITY_TABLE', 'dalscooter-user-security')
         notifications_table_name = os.environ.get('USER_NOTIFICATIONS_TABLE_NAME', 'user_notifications')
+        users_table_name = os.environ.get('USERS_TABLE', 'users')
         
         # Extract table name from ARN if it's an ARN
         if 'arn:aws:dynamodb:' in security_table_name:
             security_table_name = security_table_name.split('/')[-1]
+        if 'arn:aws:dynamodb:' in users_table_name:
+            users_table_name = users_table_name.split('/')[-1]
         
-        print(f"Using DynamoDB tables: {security_table_name}, {notifications_table_name}")
+        print(f"Using DynamoDB tables: {security_table_name}, {notifications_table_name}, {users_table_name}")
         print(f"User ID: {user_id}")
         print(f"User Email: {user_email}")
+        
+        # Get user type from custom attributes
+        user_type = user_attributes.get('custom:user_type', 'customer')
         
         # Get security question and answer from custom attributes
         security_question = user_attributes.get('custom:security_question')
@@ -113,6 +119,29 @@ def lambda_handler(event, context):
                 # Don't fail the confirmation process, just log the error
         else:
             print("No user email found, skipping SNS topic creation")
+        
+        # Store user data in users table for analytics
+        try:
+            from datetime import datetime
+            
+            current_time = datetime.utcnow().isoformat()
+            
+            dynamodb.put_item(
+                TableName=users_table_name,
+                Item={
+                    'user_id': {'S': user_id},
+                    'user_type': {'S': user_type},
+                    'email': {'S': user_email or ''},
+                    'created_at': {'S': current_time},
+                    'updated_at': {'S': current_time}
+                }
+            )
+            
+            print(f"Successfully stored user data in {users_table_name} table")
+            
+        except Exception as e:
+            print(f"Error storing user data in users table: {e}")
+            # Don't fail the confirmation process, just log the error
             
     except Exception as e:
         print(f"Error in PostConfirmationAuthChallenge: {e}")

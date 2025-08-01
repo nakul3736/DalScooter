@@ -96,6 +96,18 @@ locals {
       lambda_key  = "get_all_bookings"
       resource_id = aws_api_gateway_resource.bookings_all.id
     }
+    "get_bike_reviews" = {
+      path        = "feedback/{bikeId}"
+      method      = "GET"
+      lambda_key  = "get_bike_reviews"
+      resource_id = aws_api_gateway_resource.feedback_bike_id.id
+    }
+    "post_bike_review" = {
+      path        = "feedback"
+      method      = "POST"
+      lambda_key  = "post_bike_review"
+      resource_id = aws_api_gateway_resource.feedback.id
+    }
   }
 
   # Define unique resources for OPTIONS methods
@@ -147,6 +159,14 @@ locals {
     "bookings_all" = {
       resource_id = aws_api_gateway_resource.bookings_all.id
       methods     = ["GET", "OPTIONS"]
+    }
+    "feedback" = {
+      resource_id = aws_api_gateway_resource.feedback.id
+      methods     = ["POST"]
+    }
+    "feedback_bike_id" = {
+      resource_id = aws_api_gateway_resource.feedback_bike_id.id
+      methods     = ["GET"]
     }
   }
 }
@@ -232,6 +252,20 @@ resource "aws_api_gateway_resource" "bookings_all" {
   path_part   = "all"
 }
 
+# Create feedback resource
+resource "aws_api_gateway_resource" "feedback" {
+  rest_api_id = aws_api_gateway_rest_api.api.id
+  parent_id   = aws_api_gateway_rest_api.api.root_resource_id
+  path_part   = "feedback"
+}
+
+# Create feedback bike ID resource for specific bike reviews
+resource "aws_api_gateway_resource" "feedback_bike_id" {
+  rest_api_id = aws_api_gateway_rest_api.api.id
+  parent_id   = aws_api_gateway_resource.feedback.id
+  path_part   = "{bikeId}"
+}
+
 # Dynamic API Gateway methods and integrations
 resource "aws_api_gateway_method" "methods" {
   for_each = local.api_routes
@@ -239,8 +273,8 @@ resource "aws_api_gateway_method" "methods" {
   rest_api_id   = aws_api_gateway_rest_api.api.id
   resource_id   = each.value.resource_id
   http_method   = each.value.method
-  authorization = contains(["get_bikes", "frontend_chatbot", "dialogflow_webhook"], each.key) ? "NONE" : "COGNITO_USER_POOLS"
-  authorizer_id = contains(["get_bikes", "frontend_chatbot", "dialogflow_webhook"], each.key) ? null : aws_api_gateway_authorizer.cognito.id
+  authorization = contains(["get_bikes", "frontend_chatbot", "dialogflow_webhook", "get_bike_reviews"], each.key) ? "NONE" : "COGNITO_USER_POOLS"
+  authorizer_id = contains(["get_bikes", "frontend_chatbot", "dialogflow_webhook", "get_bike_reviews"], each.key) ? null : aws_api_gateway_authorizer.cognito.id
 }
 
 # Add CORS method responses for actual methods

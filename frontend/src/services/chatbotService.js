@@ -59,7 +59,6 @@ export const sendMessageToChatbot = async (message, sessionId, user = null) => {
     };
 
   } catch (error) {
-    console.error('Chatbot service error:', error);
     return generateErrorResponse(error, user, sessionId);
   }
 };

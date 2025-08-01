@@ -41,7 +41,6 @@ export const registerUser = async (userData) => {
       message: 'Registration successful! Please check your email for verification code.'
     };
   } catch (error) {
-    console.error('Registration error:', error);
     let errorMessage = 'Registration failed. Please try again.';
     
     if (error.name === 'UsernameExistsException') {
@@ -76,7 +75,6 @@ export const confirmUserRegistration = async (email, confirmationCode) => {
       message: 'Email verified successfully! You can now sign in.'
     };
   } catch (error) {
-    console.error('Email verification error:', error);
     let errorMessage = 'Verification failed. Please try again.';
     
     if (error.name === 'CodeMismatchException') {
@@ -106,7 +104,6 @@ export const resendVerificationCode = async (email) => {
       message: 'Verification code sent to your email.'
     };
   } catch (error) {
-    console.error('Resend verification error:', error);
     throw new Error('Failed to resend verification code.');
   }
 };
@@ -154,8 +151,6 @@ export const authenticateUser = async (email, password) => {
 
     throw new Error('Unexpected sign in result');
   } catch (error) {
-    console.error('Authentication error:', error);
-    console.error('Error details:', error.name, error.message);
     
     let errorMessage = 'Authentication failed';
     
@@ -207,7 +202,6 @@ export const respondToSecurityChallenge = async (answer) => {
 
     throw new Error('Unexpected challenge response');
   } catch (error) {
-    console.error('Security challenge error:', error);
     let errorMessage = 'Incorrect answer. Please try again.';
     
     if (error.name === 'NotAuthorizedException') {
@@ -245,7 +239,6 @@ export const respondToCaesarChallenge = async (decodedAnswer) => {
 
     throw new Error('Caesar cipher challenge failed');
   } catch (error) {
-    console.error('Caesar challenge error:', error);
     let errorMessage = 'Incorrect decoding. Please try again.';
     
     if (error.name === 'NotAuthorizedException') {
@@ -271,7 +264,6 @@ export const getCurrentAuthenticatedUser = async () => {
       tokens: session.tokens
     };
   } catch (error) {
-    console.error('Get current user error:', error);
     return {
       user: null,
       isAuthenticated: false,
@@ -291,7 +283,6 @@ export const logoutUser = async () => {
     localStorage.removeItem('dalscooter_user');
     return { success: true, message: 'Logged out successfully' };
   } catch (error) {
-    console.error('Logout error:', error);
     // Still clear local storage even if API call fails
     localStorage.removeItem('dalscooter_user');
     throw new Error('Logout failed');
@@ -332,7 +323,6 @@ export const getStoredUserData = () => {
     const userData = localStorage.getItem('dalscooter_user');
     return userData ? JSON.parse(userData) : null;
   } catch (error) {
-    console.error('Error getting stored user data:', error);
     return null;
   }
 };

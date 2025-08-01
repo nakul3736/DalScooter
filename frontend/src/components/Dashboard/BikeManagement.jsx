@@ -52,31 +52,21 @@ const BikeManagement = ({ user }) => {
 
   // Test function for debugging real-time status
   const testRealTimeStatus = () => {
-    console.log('=== Testing Real-Time Status ===');
-    console.log('All bookings:', allBookings);
-    console.log('Bikes:', bikes);
     
     const now = new Date();
-    console.log('Current time:', now.toISOString());
     
     bikes.forEach(bike => {
       const isInUse = isBikeInUseNow(bike.bikeId);
-      console.log(`Bike ${bike.bikeId} (${bike.name}):`);
-      console.log(`  - Database status: ${bike.status}`);
-      console.log(`  - Real-time status: ${bike.realTimeStatus}`);
-      console.log(`  - Is in use now: ${isInUse}`);
       
       // Find active bookings for this bike
       const bikeBookings = allBookings.filter(booking => 
         booking.bikeId === bike.bikeId && booking.status === 'active'
       );
-      console.log(`  - Active bookings:`, bikeBookings);
       
       bikeBookings.forEach(booking => {
         const startDate = new Date(booking.startDate);
         const endDate = new Date(booking.endDate);
         const isCurrentlyActive = startDate <= now && now <= endDate;
-        console.log(`    Booking ${booking.bookingId}: ${startDate.toISOString()} to ${endDate.toISOString()}, currently active: ${isCurrentlyActive}`);
       });
     });
   };
@@ -91,34 +81,27 @@ const BikeManagement = ({ user }) => {
       try {
         const bookingsData = await getAllBookings();
         allBookingsData = bookingsData.bookings || [];
-        console.log('Loaded all bookings for status calculation:', allBookingsData.length);
       } catch (error) {
-        console.log('Could not load all bookings, trying user bookings:', error);
         try {
           // Fallback to user bookings if getAllBookings fails
           const userBookingsResponse = await getUserBookings();
           allBookingsData = userBookingsResponse.bookings || userBookingsResponse || [];
-          console.log('Loaded user bookings as fallback:', allBookingsData.length);
         } catch (userBookingError) {
-          console.log('Could not load any bookings:', userBookingError);
           allBookingsData = [];
         }
       }
       
       // Log active bookings for debugging
       const activeBookings = allBookingsData.filter(booking => booking.status === 'active');
-      console.log('Active bookings:', activeBookings);
       
       // Log current time for debugging
       const now = new Date();
-      console.log('Current time:', now.toISOString());
       
       // Log which bookings are currently active
       activeBookings.forEach(booking => {
         const startDate = new Date(booking.startDate);
         const endDate = new Date(booking.endDate);
         const isCurrentlyActive = startDate <= now && now <= endDate;
-        console.log(`Booking ${booking.bookingId} for bike ${booking.bikeId}: ${startDate.toISOString()} to ${endDate.toISOString()}, currently active: ${isCurrentlyActive}`);
       });
       
       // Set bookings first so state is updated
@@ -133,7 +116,6 @@ const BikeManagement = ({ user }) => {
       // Transform bikes to show real-time availability using the bookings data directly
       const transformedBikes = bikesData.map(bike => {
         const isInUse = isBikeInUseNowWithData(bike.bikeId, allBookingsData);
-        console.log(`Bike ${bike.bikeId} (${bike.name}): isInUse = ${isInUse}`);
         return {
           ...bike,
           realTimeStatus: isInUse ? 'in-use' : 'available'
@@ -143,26 +125,19 @@ const BikeManagement = ({ user }) => {
       setBikes(transformedBikes);
       setMessage({ type: 'success', text: 'Bikes loaded successfully!' });
     } catch (error) {
-      console.error('Error loading bikes:', error);
       
       // Check for specific error types
       if (error.message === 'API_NOT_CONFIGURED') {
-        console.log('API not configured: Using demo data');
         loadDemoBikes('API not configured: Please set REACT_APP_API_URL environment variable.');
       } else if (error.message.includes('CORS')) {
-        console.log('CORS issue detected: Using demo data');
         loadDemoBikes('CORS issue: API Gateway needs to allow localhost:3000 origin.');
       } else if (error.message.includes('Failed to fetch') || error.message.includes('Network')) {
-        console.log('Network error: Using demo data');
         loadDemoBikes('Network error: Cannot reach API Gateway. Check if infrastructure is deployed.');
       } else if (error.message.includes('HTTP 403') || error.message.includes('Authorization')) {
-        console.log('Authorization issue: Using demo data');
         loadDemoBikes('Authorization issue: API Gateway requires proper CORS and authentication setup.');
       } else if (error.message.includes('HTTP 404')) {
-        console.log('Endpoint not found: Using demo data');
         loadDemoBikes('API endpoint not found: Check if Lambda functions are deployed correctly.');
       } else {
-        console.log('Production error: Unable to load bikes');
         setMessage({ type: 'error', text: 'Unable to connect to API. Please contact support.' });
       }
     } finally {
@@ -230,7 +205,6 @@ const BikeManagement = ({ user }) => {
       }, 1000);
       
     } catch (error) {
-      console.error('Error saving bike:', error);
       
       let errorMessage = 'Failed to save bike. Please try again.';
       
@@ -265,7 +239,6 @@ const BikeManagement = ({ user }) => {
       }, 1000);
       
     } catch (error) {
-      console.error('Error deleting bike:', error);
       
       let errorMessage = 'Failed to delete bike. Please try again.';
       
