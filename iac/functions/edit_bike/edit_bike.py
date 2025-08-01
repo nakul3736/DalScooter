@@ -48,7 +48,6 @@ def lambda_handler(event, context):
         
         # Get bike ID from path parameters
         bike_id = event.get('pathParameters', {}).get('bikeId')
-        # Note: console.log is JavaScript, use print for Python
         print(f"Bike Id is: {bike_id}")
         
         if not bike_id:

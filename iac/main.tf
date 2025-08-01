@@ -27,7 +27,7 @@ module "dynamodb" {
     users    = { hash_key = "user_id", attribute_type = "S" }
     bikes    = { hash_key = "bikeId", attribute_type = "S" }
     bookings = { hash_key = "bookingId", attribute_type = "S" }
-    feedback = { hash_key = "feedback_id", attribute_type = "S" }
+    feedback = { hash_key = "bikeId", attribute_type = "S", range_key = "reviewId", range_key_type = "S" }
     dalscooter-user-security = { hash_key = "user_id", attribute_type = "S" }
     chat_log = { hash_key = "messageId", attribute_type = "S" }
     conversation_table = { hash_key = "conversationId", attribute_type = "S" }
@@ -167,6 +167,8 @@ module "api_gateway" {
     close_conversation = module.lambda_close_conversation.lambda_arn
     notification_service = module.lambda_notification_service.lambda_arn
     get_all_bookings = module.lambda_get_all_bookings.lambda_arn
+    get_bike_reviews = module.lambda_get_bike_reviews.lambda_arn
+    post_bike_review = module.lambda_post_bike_review.lambda_arn
   }
   depends_on = [
     module.lambda_get_bikes,
@@ -191,11 +193,13 @@ module "api_gateway" {
 }
 
 module "cognito" {
-  source          = "./modules/cognito"
-  user_pool_name  = "dalscooter-user-pool-basic"
+  source                           = "./modules/cognito"
+  user_pool_name                   = "dalscooter-user-pool"
   dalscooter_user_security_table_arn = module.dynamodb.table_arns["dalscooter-user-security"]
-  user_notifications_table_name = module.dynamodb.table_names["user_notifications"]
-  user_notifications_table_arn = module.dynamodb.table_arns["user_notifications"]
+  user_notifications_table_name    = module.dynamodb.table_names["user_notifications"]
+  user_notifications_table_arn     = module.dynamodb.table_arns["user_notifications"]
+  users_table_name                 = module.dynamodb.table_names["users"]
+  users_table_arn                  = module.dynamodb.table_arns["users"]
 }
 
 resource "aws_sqs_queue" "booking_request_queue" {
@@ -270,6 +274,8 @@ output "lambda_functions" {
     close_conversation = module.lambda_close_conversation.lambda_arn
     notification_service = module.lambda_notification_service.lambda_arn
     get_all_bookings = module.lambda_get_all_bookings.lambda_arn
+    get_bike_reviews = module.lambda_get_bike_reviews.lambda_arn
+    post_bike_review = module.lambda_post_bike_review.lambda_arn
   }
 }
 
@@ -380,5 +386,35 @@ module "lambda_get_all_bookings" {
   source              = "./lambda_functions/get_all_bookings"
   bookings_table_name = module.dynamodb.table_names["bookings"]
   bookings_table_arn  = module.dynamodb.table_arns["bookings"]
+}
+
+# Analytics Infrastructure
+module "analytics" {
+  source              = "./modules/analytics"
+  suffix              = var.resource_suffix
+  gcp_project_id      = var.gcp_project_id
+  gcp_region          = var.gcp_region
+  users_table_name    = module.dynamodb.table_names["users"]
+  bikes_table_name    = module.dynamodb.table_names["bikes"]
+  bookings_table_name = module.dynamodb.table_names["bookings"]
+  users_table_arn     = module.dynamodb.table_arns["users"]
+  bikes_table_arn     = module.dynamodb.table_arns["bikes"]
+  bookings_table_arn  = module.dynamodb.table_arns["bookings"]
+}
+
+module "lambda_get_bike_reviews" {
+  source              = "./lambda_functions/get_bike_reviews"
+  suffix              = var.resource_suffix
+  feedback_table_name = module.dynamodb.table_names["feedback"]
+  feedback_table_arn  = module.dynamodb.table_arns["feedback"]
+}
+
+module "lambda_post_bike_review" {
+  source              = "./lambda_functions/post_bike_review"
+  suffix              = var.resource_suffix
+  feedback_table_name = module.dynamodb.table_names["feedback"]
+  feedback_table_arn  = module.dynamodb.table_arns["feedback"]
+  user_pool_arn       = module.cognito.user_pool_arn
+  user_pool_id        = module.cognito.user_pool_id
 }
 

@@ -44,7 +44,6 @@ const FranchiseSupport = ({ user }) => {
       const response = await getConversations(null, user.userId, filter === 'all' ? null : filter);
       setConversations(response || []);
     } catch (error) {
-      console.error('Error loading conversations:', error);
       setMessage({ type: 'error', text: 'Failed to load conversations' });
     } finally {
       setIsLoading(false);
@@ -56,7 +55,6 @@ const FranchiseSupport = ({ user }) => {
       const response = await getMessages(conversationId);
       setMessages(response || []);
     } catch (error) {
-      console.error('Error loading messages:', error);
       setMessage({ type: 'error', text: 'Failed to load messages' });
     }
   };
@@ -78,7 +76,6 @@ const FranchiseSupport = ({ user }) => {
       // Reload conversations to update status
       await loadConversations();
     } catch (error) {
-      console.error('Error sending message:', error);
       setMessage({ type: 'error', text: 'Failed to send message' });
     } finally {
       setIsSending(false);
@@ -99,7 +96,6 @@ const FranchiseSupport = ({ user }) => {
       await loadConversations();
       setMessage({ type: 'success', text: 'Conversation closed successfully' });
     } catch (error) {
-      console.error('Error closing conversation:', error);
       setMessage({ type: 'error', text: 'Failed to close conversation' });
     }
   };

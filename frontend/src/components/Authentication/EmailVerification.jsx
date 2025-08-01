@@ -78,7 +78,6 @@ const EmailVerification = () => {
       }
       
     } catch (error) {
-      console.error('Email verification error:', error);
       setErrors({ submit: error.message });
     } finally {
       setIsSubmitting(false);
@@ -103,7 +102,6 @@ const EmailVerification = () => {
       }
       
     } catch (error) {
-      console.error('Resend verification error:', error);
       setErrors({ resend: error.message });
     } finally {
       setIsResending(false);

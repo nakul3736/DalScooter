@@ -1,0 +1,74 @@
+[
+  {
+    "name": "bookingId",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "Unique booking identifier"
+  },
+  {
+    "name": "accessCode",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Access code for the bike"
+  },
+  {
+    "name": "accessCodeExpiresAt",
+    "type": "TIMESTAMP",
+    "mode": "NULLABLE",
+    "description": "Access code expiration timestamp"
+  },
+  {
+    "name": "bikeId",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Bike identifier"
+  },
+  {
+    "name": "createdAt",
+    "type": "TIMESTAMP",
+    "mode": "NULLABLE",
+    "description": "Booking creation timestamp"
+  },
+  {
+    "name": "durationHours",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Booking duration in hours (stored as string for flexibility)"
+  },
+  {
+    "name": "endDate",
+    "type": "TIMESTAMP",
+    "mode": "NULLABLE",
+    "description": "Booking end date"
+  },
+  {
+    "name": "startDate",
+    "type": "TIMESTAMP",
+    "mode": "NULLABLE",
+    "description": "Booking start date"
+  },
+  {
+    "name": "status",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Booking status (pending, approved, rejected, completed)"
+  },
+  {
+    "name": "totalCost",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Total cost of the booking (stored as string for flexibility)"
+  },
+  {
+    "name": "updatedAt",
+    "type": "TIMESTAMP",
+    "mode": "NULLABLE",
+    "description": "Last update timestamp"
+  },
+  {
+    "name": "userId",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "User identifier"
+  }
+] 

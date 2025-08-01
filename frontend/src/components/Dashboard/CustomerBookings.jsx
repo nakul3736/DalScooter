@@ -16,7 +16,6 @@ const CustomerBookings = ({ user }) => {
     
     // Set up auto-refresh every 60 seconds to check for expired bookings
     const interval = setInterval(() => {
-      console.log('Auto-refreshing bookings to check for expired ones...');
       loadBookings();
     }, 60000); // 60 seconds
     
@@ -30,7 +29,6 @@ const CustomerBookings = ({ user }) => {
       // Load user bookings - this will also trigger auto-update of expired bookings
       const bookingsResponse = await getUserBookings();
       const bookings = bookingsResponse.bookings || bookingsResponse || [];
-      console.log('Loaded bookings:', bookings);
       
       // Separate active bookings and history
       const activeBookings = bookings.filter(booking => 
@@ -51,7 +49,6 @@ const CustomerBookings = ({ user }) => {
       }
       
     } catch (error) {
-      console.error('Error loading bookings:', error);
       setMessage({ type: 'error', text: 'Failed to load bookings. Please try again.' });
       setActiveBookings([]);
       setBookingHistory([]);
@@ -67,7 +64,6 @@ const CustomerBookings = ({ user }) => {
       // Reload bookings
       await loadBookings();
     } catch (error) {
-      console.error('Error cancelling booking:', error);
       
       // Handle network errors
       if (isNetworkError(error)) {

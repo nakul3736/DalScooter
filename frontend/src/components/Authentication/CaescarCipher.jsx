@@ -100,7 +100,6 @@ const CaesarCipher = ({ challengeSession, userEmail, onSuccess, onBack }) => {
       }
       
     } catch (error) {
-      console.error('Caesar cipher challenge error:', error);
       setErrors({ submit: error.message });
       setAttempts(prev => prev + 1);
     } finally {

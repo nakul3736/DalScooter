@@ -38,7 +38,6 @@ const ResetPassword = () => {
         setIsValidToken(tokenIsValid);
         
       } catch (error) {
-        console.error('Token validation error:', error);
         setIsValidToken(false);
       } finally {
         setIsCheckingToken(false);
@@ -125,7 +124,6 @@ const ResetPassword = () => {
       }, 3000);
       
     } catch (error) {
-      console.error('Reset password error:', error);
       setErrors({ submit: 'Failed to reset password. Please try again.' });
     } finally {
       setIsSubmitting(false);
