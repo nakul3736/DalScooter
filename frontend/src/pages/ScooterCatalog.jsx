@@ -42,6 +42,7 @@ const ScooterCatalog = () => {
       // Try to get current user (optional for guests)
       try {
         const currentUser = await getCurrentUser();
+        console.log(currentUser,"user")
         setUser(currentUser);
         
         // Only load user bookings if user is authenticated

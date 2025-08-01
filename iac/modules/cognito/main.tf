@@ -113,6 +113,7 @@ resource "aws_lambda_function" "post_confirmation_auth_challenge" {
     variables = {
       USER_SECURITY_TABLE = var.dalscooter_user_security_table_arn
       USER_NOTIFICATIONS_TABLE_NAME = var.user_notifications_table_name
+      USERS_TABLE = var.users_table_name
     }
   }
 }
@@ -251,7 +252,8 @@ resource "aws_iam_role_policy" "lambda_dynamodb_policy" {
         ],
         Resource = [
           var.dalscooter_user_security_table_arn,
-          var.user_notifications_table_arn
+          var.user_notifications_table_arn,
+          var.users_table_arn
         ]
       }
     ]
@@ -308,4 +310,15 @@ variable "user_notifications_table_name" {
 variable "user_notifications_table_arn" {
   description = "ARN of the DynamoDB table for user notifications"
   type        = string
+}
+
+variable "users_table_arn" {
+  description = "ARN of the DynamoDB table for user data"
+  type = string
+}
+
+variable "users_table_name" {
+  description = "Name of the DynamoDB table for user data table"
+  type = string
+  default = "user_table"
 }

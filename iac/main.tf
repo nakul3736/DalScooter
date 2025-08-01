@@ -191,11 +191,13 @@ module "api_gateway" {
 }
 
 module "cognito" {
-  source          = "./modules/cognito"
-  user_pool_name  = "dalscooter-user-pool-basic"
+  source                           = "./modules/cognito"
+  user_pool_name                   = "dalscooter-user-pool"
   dalscooter_user_security_table_arn = module.dynamodb.table_arns["dalscooter-user-security"]
-  user_notifications_table_name = module.dynamodb.table_names["user_notifications"]
-  user_notifications_table_arn = module.dynamodb.table_arns["user_notifications"]
+  user_notifications_table_name    = module.dynamodb.table_names["user_notifications"]
+  user_notifications_table_arn     = module.dynamodb.table_arns["user_notifications"]
+  users_table_name                 = module.dynamodb.table_names["users"]
+  users_table_arn                  = module.dynamodb.table_arns["users"]
 }
 
 resource "aws_sqs_queue" "booking_request_queue" {
@@ -379,6 +381,20 @@ module "lambda_notification_service" {
 module "lambda_get_all_bookings" {
   source              = "./lambda_functions/get_all_bookings"
   bookings_table_name = module.dynamodb.table_names["bookings"]
+  bookings_table_arn  = module.dynamodb.table_arns["bookings"]
+}
+
+# Analytics Infrastructure
+module "analytics" {
+  source              = "./modules/analytics"
+  suffix              = var.resource_suffix
+  gcp_project_id      = var.gcp_project_id
+  gcp_region          = var.gcp_region
+  users_table_name    = module.dynamodb.table_names["users"]
+  bikes_table_name    = module.dynamodb.table_names["bikes"]
+  bookings_table_name = module.dynamodb.table_names["bookings"]
+  users_table_arn     = module.dynamodb.table_arns["users"]
+  bikes_table_arn     = module.dynamodb.table_arns["bikes"]
   bookings_table_arn  = module.dynamodb.table_arns["bookings"]
 }
 

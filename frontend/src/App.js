@@ -5,6 +5,7 @@ import Footer from './components/Common/Footer';
 import Home from './pages/Home';
 import ScooterCatalog from './pages/ScooterCatalog';
 import Profile from './pages/Profile';
+import AdminDashboard from './pages/AdminDashboard';
 import Login from './components/Authentication/Login';
 import Register from './components/Authentication/Register';
 import EmailVerification from './components/Authentication/EmailVerification';
@@ -131,6 +132,7 @@ function App() {
             <Route path="/contact" element={<Contact />} />
             <Route path="/bookings" element={<CustomerBookings user={user} />} />
             <Route path="/support" element={<CustomerSupport user={user} />} />
+            <Route path="/admin" element={<AdminDashboard />} />
             
             <Route 
               path="/dashboard" 
