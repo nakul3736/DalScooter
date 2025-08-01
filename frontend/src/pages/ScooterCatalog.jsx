@@ -3,6 +3,7 @@ import { Search, Filter, MapPin, Clock, Heart, ChevronRight, Calendar, AlertCirc
 import { getAllBikes, createBooking, getUserBookings, cancelBooking, getAllBookings, API_BASE_URL } from '../services/apiService';
 import { getCurrentUser } from 'aws-amplify/auth';
 import { getBookingConflictMessage, isNetworkError, getNetworkErrorMessage } from '../utils/errorMessages';
+import FeedbackSection from '../components/Common/FeedbackSection';
 
 const ScooterCatalog = () => {
   const [searchTerm, setSearchTerm] = useState('');
@@ -545,7 +546,7 @@ const ScooterCatalog = () => {
       {/* Booking Modal */}
       {showBookingModal && selectedVehicle && (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-gradient-to-r from-slate-800/95 to-slate-700/95 backdrop-blur-sm rounded-2xl border border-slate-600/20 w-full max-w-md">
+          <div className="bg-gradient-to-r from-slate-800/95 to-slate-700/95 backdrop-blur-sm rounded-2xl border border-slate-600/20 w-full max-w-4xl max-h-[90vh] overflow-y-auto">
             {/* Header */}
             <div className="flex items-center justify-between p-6 border-b border-slate-600/20">
               <h2 className="text-xl font-bold text-white">Book {selectedVehicle.name}</h2>
@@ -559,7 +560,7 @@ const ScooterCatalog = () => {
             </div>
 
             {/* Content */}
-            <div className="p-6 space-y-4">
+            <div className="p-6 space-y-6">
               {/* Vehicle Info */}
               <div className="flex items-center space-x-4 p-4 bg-slate-700/30 rounded-lg">
                 <div className={`w-12 h-12 bg-gradient-to-r ${getTypeColor(selectedVehicle.type)} rounded-xl flex items-center justify-center text-2xl`}>
@@ -571,36 +572,40 @@ const ScooterCatalog = () => {
                 </div>
               </div>
 
-              {/* Date Selection */}
+              {/* Booking Section */}
               <div className="space-y-4">
-                <div>
-                  <label className="block text-gray-300 text-sm font-medium mb-2">
-                    Start Date & Time *
-                  </label>
-                  <input
-                    type="datetime-local"
-                    value={bookingForm.startDate}
-                    onChange={(e) => setBookingForm(prev => ({ ...prev, startDate: e.target.value }))}
-                    disabled={isSubmitting}
-                    min={new Date().toISOString().slice(0, 16)}
-                    className="w-full px-4 py-3 bg-slate-700/50 border border-slate-600 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-purple-500 disabled:opacity-50"
-                  />
-                </div>
 
-                <div>
-                  <label className="block text-gray-300 text-sm font-medium mb-2">
-                    End Date & Time *
-                  </label>
-                  <input
-                    type="datetime-local"
-                    value={bookingForm.endDate}
-                    onChange={(e) => setBookingForm(prev => ({ ...prev, endDate: e.target.value }))}
-                    disabled={isSubmitting}
-                    min={bookingForm.startDate || new Date().toISOString().slice(0, 16)}
-                    className="w-full px-4 py-3 bg-slate-700/50 border border-slate-600 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-purple-500 disabled:opacity-50"
-                  />
+                {/* Date Selection */}
+                <div className="space-y-4">
+                  <h4 className="text-white font-medium text-lg">Book this Bike</h4>
+                  <div>
+                    <label className="block text-gray-300 text-sm font-medium mb-2">
+                      Start Date & Time *
+                    </label>
+                    <input
+                      type="datetime-local"
+                      value={bookingForm.startDate}
+                      onChange={(e) => setBookingForm(prev => ({ ...prev, startDate: e.target.value }))}
+                      disabled={isSubmitting}
+                      min={new Date().toISOString().slice(0, 16)}
+                      className="w-full px-4 py-3 bg-slate-700/50 border border-slate-600 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-purple-500 disabled:opacity-50"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-gray-300 text-sm font-medium mb-2">
+                      End Date & Time *
+                    </label>
+                    <input
+                      type="datetime-local"
+                      value={bookingForm.endDate}
+                      onChange={(e) => setBookingForm(prev => ({ ...prev, endDate: e.target.value }))}
+                      disabled={isSubmitting}
+                      min={bookingForm.startDate || new Date().toISOString().slice(0, 16)}
+                      className="w-full px-4 py-3 bg-slate-700/50 border border-slate-600 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-purple-500 disabled:opacity-50"
+                    />
+                  </div>
                 </div>
-              </div>
 
               {/* Estimated Cost */}
               {bookingForm.startDate && bookingForm.endDate && (
@@ -631,37 +636,51 @@ const ScooterCatalog = () => {
                 </div>
               )}
 
-              {/* Action Buttons */}
-              <div className="flex space-x-3 pt-4">
-                <button
-                  onClick={() => setShowBookingModal(false)}
-                  disabled={isSubmitting}
-                  className="flex-1 px-4 py-3 border border-slate-600 text-gray-300 rounded-xl hover:bg-slate-600/20 transition-colors disabled:opacity-50"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleBookingSubmit}
-                  disabled={isSubmitting || !bookingForm.startDate || !bookingForm.endDate}
-                  className="flex-1 bg-gradient-to-r from-purple-600 to-pink-600 px-4 py-3 rounded-xl font-semibold hover:from-purple-700 hover:to-pink-700 transition-all duration-300 text-white disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center space-x-2"
-                >
-                  {isSubmitting ? (
-                    <>
-                      <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                      <span>Booking...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Calendar size={16} />
-                      <span>Confirm Booking</span>
-                    </>
-                  )}
-                </button>
+                {/* Action Buttons */}
+                <div className="flex space-x-3 pt-4">
+                  <button
+                    onClick={() => setShowBookingModal(false)}
+                    disabled={isSubmitting}
+                    className="flex-1 px-4 py-3 border border-slate-600 text-gray-300 rounded-xl hover:bg-slate-600/20 transition-colors disabled:opacity-50"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    onClick={handleBookingSubmit}
+                    disabled={isSubmitting || !bookingForm.startDate || !bookingForm.endDate}
+                    className="flex-1 bg-gradient-to-r from-purple-600 to-pink-600 px-4 py-3 rounded-xl font-semibold hover:from-purple-700 hover:to-pink-700 transition-all duration-300 text-white disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center space-x-2"
+                  >
+                    {isSubmitting ? (
+                      <>
+                        <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                        <span>Booking...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Calendar size={16} />
+                        <span>Confirm Booking</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                {/* Info Note */}
+                <div className="text-xs text-gray-400 text-center">
+                  Your booking will be reviewed and confirmed within a few minutes.
+                </div>
               </div>
 
-              {/* Info Note */}
-              <div className="text-xs text-gray-400 text-center">
-                Your booking will be reviewed and confirmed within a few minutes.
+              {/* Reviews & Feedback Section */}
+              <div className="border-t border-slate-600/20 pt-6">
+                <FeedbackSection
+                  bikeId={selectedVehicle.id}
+                  bikeName={selectedVehicle.name}
+                  user={user}
+                  onLoginRequired={() => {
+                    setShowBookingModal(false);
+                    window.location.href = '/login';
+                  }}
+                />
               </div>
             </div>
           </div>

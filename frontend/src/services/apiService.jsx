@@ -236,24 +236,90 @@ export const getAllBookings = async () => {
 // =============================================================================
 
 /**
- * Submit feedback
+ * Make public API request (no authentication required)
+ * @param {string} url - API endpoint
+ * @param {object} options - Request options
+ * @returns {Promise<object>} - API response
  */
-export const submitFeedback = async (feedbackData) => {
+const makePublicRequest = async (url, options = {}) => {
+  try {
+    const config = {
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+        ...options.headers,
+      },
+    };
+
+    const response = await fetch(`${API_BASE_URL}${url}`, config);
+    
+    if (!response.ok) {
+      let errorMessage = `HTTP ${response.status}: ${response.statusText}`;
+      let errorResponse = null;
+      try {
+        errorResponse = await response.json();
+        if (errorResponse.message) {
+          errorMessage = errorResponse.message;
+        }
+      } catch (parseError) {
+        // If we can't parse the error response, use the status-based message
+      }
+      
+      const error = new Error(errorMessage);
+      error.status = response.status;
+      error.statusText = response.statusText;
+      error.response = errorResponse;
+      throw error;
+    }
+    
+    const data = await response.json();
+    return data;
+  } catch (error) {
+    console.error('Public API request failed:', error);
+    throw error;
+  }
+};
+
+/**
+ * Get bike reviews (public access - no authentication required)
+ * @param {string} bikeId - Bike ID
+ * @returns {Promise<object>} - Reviews data
+ */
+export const getBikeReviews = async (bikeId) => {
+  return makePublicRequest(`/feedback/${bikeId}`);
+};
+
+/**
+ * Submit bike review (requires authentication)
+ * @param {object} reviewData - Review data (bikeId, username, review)
+ * @returns {Promise<object>} - API response
+ */
+export const submitBikeReview = async (reviewData) => {
   return makeRequest('/feedback', {
     method: 'POST',
-    body: JSON.stringify(feedbackData),
+    body: JSON.stringify(reviewData),
   });
 };
 
 /**
- * Get vehicle feedback
+ * Get vehicle feedback (legacy - use getBikeReviews instead)
+ * @deprecated Use getBikeReviews instead
  */
 export const getVehicleFeedback = async (vehicleId) => {
-  return makeRequest(`/feedback/vehicle/${vehicleId}`);
+  return getBikeReviews(vehicleId);
 };
 
 /**
- * Get feedback analytics
+ * Submit feedback (legacy - use submitBikeReview instead)
+ * @deprecated Use submitBikeReview instead  
+ */
+export const submitFeedback = async (feedbackData) => {
+  return submitBikeReview(feedbackData);
+};
+
+/**
+ * Get feedback analytics (placeholder for future implementation)
  */
 export const getFeedbackAnalytics = async () => {
   return makeRequest('/feedback/analytics');

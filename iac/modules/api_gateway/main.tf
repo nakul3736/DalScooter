@@ -48,18 +48,18 @@ locals {
       lambda_key  = "cancel_booking"
       resource_id = aws_api_gateway_resource.booking_id.id
     }
-    "frontend_chatbot" = {
-      path        = "chatbot"
-      method      = "POST"
-      lambda_key  = "frontend_chatbot"
-      resource_id = aws_api_gateway_resource.chatbot.id
-    }
-    "dialogflow_webhook" = {
-      path        = "chat"
-      method      = "POST"
-      lambda_key  = "dialogflow_webhook"
-      resource_id = aws_api_gateway_resource.chat.id
-    }
+    # "frontend_chatbot" = {
+    #   path        = "chatbot"
+    #   method      = "POST"
+    #   lambda_key  = "frontend_chatbot"
+    #   resource_id = aws_api_gateway_resource.chatbot.id
+    # }
+    # "dialogflow_webhook" = {
+    #   path        = "chat"
+    #   method      = "POST"
+    #   lambda_key  = "dialogflow_webhook"
+    #   resource_id = aws_api_gateway_resource.chat.id
+    # }
     "reply_to_customer" = {
       path        = "reply"
       method      = "POST"
@@ -96,18 +96,30 @@ locals {
       lambda_key  = "get_all_bookings"
       resource_id = aws_api_gateway_resource.bookings_all.id
     }
+    "get_bike_reviews" = {
+      path        = "feedback/{bikeId}"
+      method      = "GET"
+      lambda_key  = "get_bike_reviews"
+      resource_id = aws_api_gateway_resource.feedback_bike_id.id
+    }
+    "post_bike_review" = {
+      path        = "feedback"
+      method      = "POST"
+      lambda_key  = "post_bike_review"
+      resource_id = aws_api_gateway_resource.feedback.id
+    }
   }
 
   # Define unique resources for OPTIONS methods
   unique_resources = {
-    "chat" = {
-      resource_id = aws_api_gateway_resource.chat.id
-      methods     = ["POST"]
-    }
-    "chatbot" = {
-      resource_id = aws_api_gateway_resource.chatbot.id
-      methods     = ["POST"]
-    }
+    # "chat" = {
+    #   resource_id = aws_api_gateway_resource.chat.id
+    #   methods     = ["POST"]
+    # }
+    # "chatbot" = {
+    #   resource_id = aws_api_gateway_resource.chatbot.id
+    #   methods     = ["POST"]
+    # }
     "bikes" = {
       resource_id = aws_api_gateway_resource.bikes.id
       methods     = ["GET", "POST"]
@@ -147,6 +159,14 @@ locals {
     "bookings_all" = {
       resource_id = aws_api_gateway_resource.bookings_all.id
       methods     = ["GET", "OPTIONS"]
+    }
+    "feedback" = {
+      resource_id = aws_api_gateway_resource.feedback.id
+      methods     = ["POST"]
+    }
+    "feedback_bike_id" = {
+      resource_id = aws_api_gateway_resource.feedback_bike_id.id
+      methods     = ["GET"]
     }
   }
 }
@@ -230,6 +250,20 @@ resource "aws_api_gateway_resource" "bookings_all" {
   rest_api_id = aws_api_gateway_rest_api.api.id
   parent_id   = aws_api_gateway_resource.bookings.id
   path_part   = "all"
+}
+
+# Create feedback resource
+resource "aws_api_gateway_resource" "feedback" {
+  rest_api_id = aws_api_gateway_rest_api.api.id
+  parent_id   = aws_api_gateway_rest_api.api.root_resource_id
+  path_part   = "feedback"
+}
+
+# Create feedback bike ID resource for specific bike reviews
+resource "aws_api_gateway_resource" "feedback_bike_id" {
+  rest_api_id = aws_api_gateway_rest_api.api.id
+  parent_id   = aws_api_gateway_resource.feedback.id
+  path_part   = "{bikeId}"
 }
 
 # Dynamic API Gateway methods and integrations
