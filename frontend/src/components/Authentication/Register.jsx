@@ -109,7 +109,6 @@ const Register = () => {
       }
       
     } catch (error) {
-      console.error('Registration error:', error);
       setErrors({ submit: error.message });
     } finally {
       setIsSubmitting(false);

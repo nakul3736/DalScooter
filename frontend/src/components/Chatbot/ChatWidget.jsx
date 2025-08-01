@@ -100,7 +100,6 @@ const ChatWidget = ({ user }) => {
       }
 
     } catch (error) {
-      console.error('Error sending message:', error);
       
       const errorMessage = {
         id: Date.now() + 1,

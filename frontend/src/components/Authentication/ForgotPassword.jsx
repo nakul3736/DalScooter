@@ -49,7 +49,6 @@ const ForgotPassword = () => {
       setIsSuccess(true);
       
     } catch (error) {
-      console.error('Forgot password error:', error);
       setErrors({ submit: 'Failed to send reset email. Please try again.' });
     } finally {
       setIsSubmitting(false);

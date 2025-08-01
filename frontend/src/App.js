@@ -56,7 +56,6 @@ function App() {
         }
       }
     } catch (error) {
-      console.log('No authenticated user found:', error);
       // Clear any invalid stored data
       clearStoredUserData();
     } finally {
@@ -73,7 +72,6 @@ function App() {
       await logoutUser();
       setUser(null);
     } catch (error) {
-      console.error('Logout error:', error);
       // Clear user state even if logout fails
       setUser(null);
       clearStoredUserData();

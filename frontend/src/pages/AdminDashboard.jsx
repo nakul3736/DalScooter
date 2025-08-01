@@ -14,9 +14,7 @@ const AdminDashboard = () => {
   const checkUserAuth = async () => {
     try {
       const currentUser = await getCurrentAuthenticatedUser();
-      console.log(currentUser)
       const userType = currentUser.tokens.idToken.payload?.['custom:user_type'];
-      console.log(userType,"userType")
       if (userType === 'franchise') {
         setUser(currentUser);
         // TODO: Replace with actual Looker Studio dashboard URL
@@ -26,7 +24,6 @@ const AdminDashboard = () => {
         window.location.href = '/';
       }
     } catch (error) {
-      console.error('Authentication error:', error);
       window.location.href = '/login';
     } finally {
       setLoading(false);

@@ -27,7 +27,7 @@ module "dynamodb" {
     users    = { hash_key = "user_id", attribute_type = "S" }
     bikes    = { hash_key = "bikeId", attribute_type = "S" }
     bookings = { hash_key = "bookingId", attribute_type = "S" }
-    feedback = { hash_key = "feedback_id", attribute_type = "S" }
+    feedback = { hash_key = "bikeId", attribute_type = "S", range_key = "reviewId", range_key_type = "S" }
     dalscooter-user-security = { hash_key = "user_id", attribute_type = "S" }
     chat_log = { hash_key = "messageId", attribute_type = "S" }
     conversation_table = { hash_key = "conversationId", attribute_type = "S" }
@@ -167,6 +167,8 @@ module "api_gateway" {
     close_conversation = module.lambda_close_conversation.lambda_arn
     notification_service = module.lambda_notification_service.lambda_arn
     get_all_bookings = module.lambda_get_all_bookings.lambda_arn
+    get_bike_reviews = module.lambda_get_bike_reviews.lambda_arn
+    post_bike_review = module.lambda_post_bike_review.lambda_arn
   }
   depends_on = [
     module.lambda_get_bikes,
@@ -272,6 +274,8 @@ output "lambda_functions" {
     close_conversation = module.lambda_close_conversation.lambda_arn
     notification_service = module.lambda_notification_service.lambda_arn
     get_all_bookings = module.lambda_get_all_bookings.lambda_arn
+    get_bike_reviews = module.lambda_get_bike_reviews.lambda_arn
+    post_bike_review = module.lambda_post_bike_review.lambda_arn
   }
 }
 
@@ -396,5 +400,21 @@ module "analytics" {
   users_table_arn     = module.dynamodb.table_arns["users"]
   bikes_table_arn     = module.dynamodb.table_arns["bikes"]
   bookings_table_arn  = module.dynamodb.table_arns["bookings"]
+}
+
+module "lambda_get_bike_reviews" {
+  source              = "./lambda_functions/get_bike_reviews"
+  suffix              = var.resource_suffix
+  feedback_table_name = module.dynamodb.table_names["feedback"]
+  feedback_table_arn  = module.dynamodb.table_arns["feedback"]
+}
+
+module "lambda_post_bike_review" {
+  source              = "./lambda_functions/post_bike_review"
+  suffix              = var.resource_suffix
+  feedback_table_name = module.dynamodb.table_names["feedback"]
+  feedback_table_arn  = module.dynamodb.table_arns["feedback"]
+  user_pool_arn       = module.cognito.user_pool_arn
+  user_pool_id        = module.cognito.user_pool_id
 }
 

@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { Search, Filter, MapPin, Clock, Heart, ChevronRight, Calendar, AlertCircle } from 'lucide-react';
-import { getAllBikes, createBooking, getUserBookings, cancelBooking, getAllBookings, API_BASE_URL } from '../services/apiService';
+import { Search, Filter, MapPin, Clock, Heart, ChevronRight, Calendar, AlertCircle, X } from 'lucide-react';
+import { getAllBikes, createBooking, getUserBookings, cancelBooking, getAllBookings, getBikeReviews, API_BASE_URL } from '../services/apiService';
 import { getCurrentUser } from 'aws-amplify/auth';
 import { getBookingConflictMessage, isNetworkError, getNetworkErrorMessage } from '../utils/errorMessages';
+import FeedbackSection from '../components/Common/FeedbackSection';
 
 const ScooterCatalog = () => {
   const [searchTerm, setSearchTerm] = useState('');
@@ -22,6 +23,8 @@ const ScooterCatalog = () => {
   const [message, setMessage] = useState({ type: '', text: '' });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [allBookings, setAllBookings] = useState([]);
+  const [showReviewsModal, setShowReviewsModal] = useState(false);
+  const [selectedVehicleForReviews, setSelectedVehicleForReviews] = useState(null);
 
   const scooterTypes = [
     { id: 'all', name: 'All Vehicles', icon: '🚀' },
@@ -42,13 +45,11 @@ const ScooterCatalog = () => {
       // Try to get current user (optional for guests)
       try {
         const currentUser = await getCurrentUser();
-        console.log(currentUser,"user")
         setUser(currentUser);
         
         // Only load user bookings if user is authenticated
         await loadUserBookings();
       } catch (authError) {
-        console.log('User not authenticated - guest mode');
         setUser(null);
       }
       
@@ -56,7 +57,6 @@ const ScooterCatalog = () => {
       await loadVehiclesAndBookings();
       
     } catch (error) {
-      console.error('Error loading data:', error);
       setMessage({ type: 'error', text: 'Failed to load vehicles. Please try again.' });
     } finally {
       setIsLoading(false);
@@ -76,16 +76,13 @@ const ScooterCatalog = () => {
       } catch (error) {
         // If 403 (access denied), user is a customer - use their own bookings
         if (error.status === 403) {
-          console.log('User is a customer, using their own bookings for status');
           try {
             const userBookingsResponse = await getUserBookings();
             allBookingsData = userBookingsResponse.bookings || userBookingsResponse || [];
           } catch (userBookingError) {
-            console.log('Could not load user bookings:', userBookingError);
             allBookingsData = [];
           }
         } else {
-          console.error('Error loading bookings:', error);
           allBookingsData = [];
         }
       }
@@ -108,7 +105,6 @@ const ScooterCatalog = () => {
       
       setVehicles(transformedVehicles);
     } catch (error) {
-      console.error('Error loading vehicles or bookings:', error);
       setVehicles([]);
       setAllBookings([]);
       setMessage({ type: 'error', text: 'No vehicles available at the moment.' });
@@ -121,9 +117,7 @@ const ScooterCatalog = () => {
       
       const bookingsData = response.bookings || response || [];
       setUserBookings(bookingsData);
-    } catch (error) {
-      console.error('Error loading user bookings:', error);
-      
+    } catch (error) {      
       setUserBookings([]);
       
     }
@@ -214,14 +208,17 @@ const ScooterCatalog = () => {
 
   const handleBookVehicle = (vehicle) => {
     if (!user) {
-      setMessage({ type: 'error', text: 'Please log in to book a vehicle.' });
-      // Redirect to login page
       window.location.href = '/login';
       return;
     }
     setSelectedVehicle(vehicle);
     setShowBookingModal(true);
     setBookingForm({ startDate: '', endDate: '' });
+  };
+
+  const handleViewAllReviews = (vehicle) => {
+    setSelectedVehicleForReviews(vehicle);
+    setShowReviewsModal(true);
   };
 
   const handleBookingSubmit = async () => {
@@ -272,7 +269,6 @@ const ScooterCatalog = () => {
       }
       
     } catch (error) {
-      console.error('Error creating booking:', error);
       
       // Handle network errors
       if (isNetworkError(error)) {
@@ -295,7 +291,6 @@ const ScooterCatalog = () => {
       await loadVehiclesAndBookings();
       
     } catch (error) {
-      console.error('Error cancelling booking:', error);
       
       // Handle network errors
       if (isNetworkError(error)) {
@@ -507,13 +502,26 @@ const ScooterCatalog = () => {
                 >
                   {vehicle.available ? (
                     <>
-                      {user ? 'Book Now' : 'Login to Book'}
+                      {user ? 'Book Now' : 'Sign In to Book'}
                       <ChevronRight className="ml-2" size={20} />
                     </>
                   ) : (
                     'Currently Unavailable'
                   )}
                 </button>
+
+                {/* Reviews Summary Section */}
+                <div className="mt-4 pt-4 border-t border-slate-600/20">
+                  <ReviewsSummary 
+                    bikeId={vehicle.id}
+                    bikeName={vehicle.name}
+                    user={user}
+                    onViewAll={() => handleViewAllReviews(vehicle)}
+                    onLoginRequired={() => {
+                      window.location.href = '/login';
+                    }}
+                  />
+                </div>
               </div>
             </div>
           ))}
@@ -546,7 +554,7 @@ const ScooterCatalog = () => {
       {/* Booking Modal */}
       {showBookingModal && selectedVehicle && (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-gradient-to-r from-slate-800/95 to-slate-700/95 backdrop-blur-sm rounded-2xl border border-slate-600/20 w-full max-w-md">
+          <div className="bg-gradient-to-r from-slate-800/95 to-slate-700/95 backdrop-blur-sm rounded-2xl border border-slate-600/20 w-full max-w-4xl max-h-[90vh] overflow-y-auto">
             {/* Header */}
             <div className="flex items-center justify-between p-6 border-b border-slate-600/20">
               <h2 className="text-xl font-bold text-white">Book {selectedVehicle.name}</h2>
@@ -560,7 +568,7 @@ const ScooterCatalog = () => {
             </div>
 
             {/* Content */}
-            <div className="p-6 space-y-4">
+            <div className="p-6 space-y-6">
               {/* Vehicle Info */}
               <div className="flex items-center space-x-4 p-4 bg-slate-700/30 rounded-lg">
                 <div className={`w-12 h-12 bg-gradient-to-r ${getTypeColor(selectedVehicle.type)} rounded-xl flex items-center justify-center text-2xl`}>
@@ -572,36 +580,40 @@ const ScooterCatalog = () => {
                 </div>
               </div>
 
-              {/* Date Selection */}
+              {/* Booking Section */}
               <div className="space-y-4">
-                <div>
-                  <label className="block text-gray-300 text-sm font-medium mb-2">
-                    Start Date & Time *
-                  </label>
-                  <input
-                    type="datetime-local"
-                    value={bookingForm.startDate}
-                    onChange={(e) => setBookingForm(prev => ({ ...prev, startDate: e.target.value }))}
-                    disabled={isSubmitting}
-                    min={new Date().toISOString().slice(0, 16)}
-                    className="w-full px-4 py-3 bg-slate-700/50 border border-slate-600 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-purple-500 disabled:opacity-50"
-                  />
-                </div>
 
-                <div>
-                  <label className="block text-gray-300 text-sm font-medium mb-2">
-                    End Date & Time *
-                  </label>
-                  <input
-                    type="datetime-local"
-                    value={bookingForm.endDate}
-                    onChange={(e) => setBookingForm(prev => ({ ...prev, endDate: e.target.value }))}
-                    disabled={isSubmitting}
-                    min={bookingForm.startDate || new Date().toISOString().slice(0, 16)}
-                    className="w-full px-4 py-3 bg-slate-700/50 border border-slate-600 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-purple-500 disabled:opacity-50"
-                  />
+                {/* Date Selection */}
+                <div className="space-y-4">
+                  <h4 className="text-white font-medium text-lg">Book this Bike</h4>
+                  <div>
+                    <label className="block text-gray-300 text-sm font-medium mb-2">
+                      Start Date & Time *
+                    </label>
+                    <input
+                      type="datetime-local"
+                      value={bookingForm.startDate}
+                      onChange={(e) => setBookingForm(prev => ({ ...prev, startDate: e.target.value }))}
+                      disabled={isSubmitting}
+                      min={new Date().toISOString().slice(0, 16)}
+                      className="w-full px-4 py-3 bg-slate-700/50 border border-slate-600 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-purple-500 disabled:opacity-50"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-gray-300 text-sm font-medium mb-2">
+                      End Date & Time *
+                    </label>
+                    <input
+                      type="datetime-local"
+                      value={bookingForm.endDate}
+                      onChange={(e) => setBookingForm(prev => ({ ...prev, endDate: e.target.value }))}
+                      disabled={isSubmitting}
+                      min={bookingForm.startDate || new Date().toISOString().slice(0, 16)}
+                      className="w-full px-4 py-3 bg-slate-700/50 border border-slate-600 rounded-xl text-white focus:outline-none focus:ring-2 focus:ring-purple-500 disabled:opacity-50"
+                    />
+                  </div>
                 </div>
-              </div>
 
               {/* Estimated Cost */}
               {bookingForm.startDate && bookingForm.endDate && (
@@ -632,39 +644,224 @@ const ScooterCatalog = () => {
                 </div>
               )}
 
-              {/* Action Buttons */}
-              <div className="flex space-x-3 pt-4">
-                <button
-                  onClick={() => setShowBookingModal(false)}
-                  disabled={isSubmitting}
-                  className="flex-1 px-4 py-3 border border-slate-600 text-gray-300 rounded-xl hover:bg-slate-600/20 transition-colors disabled:opacity-50"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleBookingSubmit}
-                  disabled={isSubmitting || !bookingForm.startDate || !bookingForm.endDate}
-                  className="flex-1 bg-gradient-to-r from-purple-600 to-pink-600 px-4 py-3 rounded-xl font-semibold hover:from-purple-700 hover:to-pink-700 transition-all duration-300 text-white disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center space-x-2"
-                >
-                  {isSubmitting ? (
-                    <>
-                      <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                      <span>Booking...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Calendar size={16} />
-                      <span>Confirm Booking</span>
-                    </>
-                  )}
-                </button>
+                {/* Action Buttons */}
+                <div className="flex space-x-3 pt-4">
+                  <button
+                    onClick={() => setShowBookingModal(false)}
+                    disabled={isSubmitting}
+                    className="flex-1 px-4 py-3 border border-slate-600 text-gray-300 rounded-xl hover:bg-slate-600/20 transition-colors disabled:opacity-50"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    onClick={handleBookingSubmit}
+                    disabled={isSubmitting || !bookingForm.startDate || !bookingForm.endDate}
+                    className="flex-1 bg-gradient-to-r from-purple-600 to-pink-600 px-4 py-3 rounded-xl font-semibold hover:from-purple-700 hover:to-pink-700 transition-all duration-300 text-white disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center space-x-2"
+                  >
+                    {isSubmitting ? (
+                      <>
+                        <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                        <span>Booking...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Calendar size={16} />
+                        <span>Confirm Booking</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                {/* Info Note */}
+                <div className="text-xs text-gray-400 text-center">
+                  Your booking will be reviewed and confirmed within a few minutes.
+                </div>
               </div>
 
-              {/* Info Note */}
-              <div className="text-xs text-gray-400 text-center">
-                Your booking will be reviewed and confirmed within a few minutes.
-              </div>
+
             </div>
+          </div>
+                 </div>
+       )}
+
+       {/* Reviews Modal */}
+       {showReviewsModal && selectedVehicleForReviews && (
+         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+           <div className="bg-gradient-to-r from-slate-800/95 to-slate-700/95 backdrop-blur-sm rounded-2xl border border-slate-600/20 w-full max-w-4xl max-h-[90vh] overflow-y-auto">
+             {/* Header */}
+             <div className="flex items-center justify-between p-6 border-b border-slate-600/20">
+               <h2 className="text-xl font-bold text-white">Reviews for {selectedVehicleForReviews.name}</h2>
+               <button
+                 onClick={() => setShowReviewsModal(false)}
+                 className="p-2 hover:bg-slate-600/20 rounded-lg transition-colors"
+               >
+                 <X className="text-gray-400" size={24} />
+               </button>
+             </div>
+
+             {/* Content */}
+             <div className="p-6">
+               <FeedbackSection
+                 bikeId={selectedVehicleForReviews.id}
+                 bikeName={selectedVehicleForReviews.name}
+                 user={user}
+                 compact={false}
+                 onLoginRequired={() => {
+                   setShowReviewsModal(false);
+                   window.location.href = '/login';
+                 }}
+               />
+             </div>
+           </div>
+         </div>
+       )}
+     </div>
+   );
+ };
+
+// ReviewsSummary Component
+const ReviewsSummary = ({ bikeId, bikeName, user, onViewAll, onLoginRequired }) => {
+  const [reviews, setReviews] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (bikeId) {
+      loadReviews();
+    }
+  }, [bikeId]);
+
+  const loadReviews = async () => {
+    try {
+      setIsLoading(true);
+      setError('');
+      
+      const response = await getBikeReviews(bikeId);
+      const reviewsData = response.reviews || [];
+      setReviews(reviewsData);
+    } catch (error) {
+      setError('Failed to load reviews');
+      setReviews([]);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const getSentimentStats = () => {
+    if (!reviews || reviews.length === 0) return null;
+
+    const sentimentCounts = reviews.reduce((acc, review) => {
+      const sentiment = review.sentiment || 'NEUTRAL';
+      acc[sentiment] = (acc[sentiment] || 0) + 1;
+      return acc;
+    }, {});
+
+    const total = reviews.length;
+    return {
+      positive: ((sentimentCounts.POSITIVE || 0) / total * 100).toFixed(0),
+      negative: ((sentimentCounts.NEGATIVE || 0) / total * 100).toFixed(0),
+      neutral: ((sentimentCounts.NEUTRAL || 0) / total * 100).toFixed(0),
+      total
+    };
+  };
+
+  const sentimentStats = getSentimentStats();
+
+  if (isLoading) {
+    return (
+      <div className="space-y-2">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center space-x-2">
+            <div className="w-4 h-4 bg-slate-600 rounded animate-pulse"></div>
+            <div className="h-4 bg-slate-600 rounded w-20 animate-pulse"></div>
+          </div>
+        </div>
+        <div className="h-8 bg-slate-600 rounded animate-pulse"></div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="text-center py-2">
+        <p className="text-red-400 text-xs">{error}</p>
+      </div>
+    );
+  }
+
+  if (reviews.length === 0) {
+    return (
+      <div className="text-center py-2">
+        <p className="text-gray-400 text-xs mb-2">No reviews yet</p>
+        {!user && (
+          <button
+            onClick={onLoginRequired}
+            className="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white font-medium py-1 px-3 rounded-lg transition-all duration-300 text-xs"
+          >
+            Be the first to review
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div className="flex items-center space-x-2">
+          <div className="w-4 h-4 bg-gradient-to-r from-purple-600 to-pink-600 rounded-full"></div>
+          <h4 className="text-white font-medium text-sm">
+            Reviews ({reviews.length})
+          </h4>
+        </div>
+        <button
+          onClick={onViewAll}
+          className="text-purple-400 hover:text-purple-300 text-xs font-medium"
+        >
+          View All
+        </button>
+      </div>
+
+      {/* Sentiment Summary */}
+      {sentimentStats && (
+        <div className="bg-slate-700/30 rounded-lg p-2 border border-slate-600/20">
+          <div className="grid grid-cols-3 gap-2 text-center">
+            <div>
+              <div className="text-green-400 text-sm font-bold">{sentimentStats.positive}%</div>
+              <div className="text-xs text-gray-400">Positive</div>
+            </div>
+            <div>
+              <div className="text-gray-400 text-sm font-bold">{sentimentStats.neutral}%</div>
+              <div className="text-xs text-gray-400">Neutral</div>
+            </div>
+            <div>
+              <div className="text-red-400 text-sm font-bold">{sentimentStats.negative}%</div>
+              <div className="text-xs text-gray-400">Negative</div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Preview of first review */}
+      {reviews.length > 0 && (
+        <div className="bg-slate-700/30 rounded-lg p-2 border border-slate-600/20">
+          <div className="flex items-center justify-between mb-1">
+            <div className="text-white font-medium text-xs">
+              {reviews[0].username || 'Anonymous User'}
+            </div>
+            {reviews[0].sentiment && (
+              <div className={`px-1 py-0.5 rounded-full text-xs font-medium ${
+                reviews[0].sentiment === 'POSITIVE' ? 'bg-green-500/20 text-green-400' :
+                reviews[0].sentiment === 'NEGATIVE' ? 'bg-red-500/20 text-red-400' :
+                'bg-gray-500/20 text-gray-400'
+              }`}>
+                {reviews[0].sentiment.toLowerCase()}
+              </div>
+            )}
+          </div>
+          <div className="text-gray-300 text-xs leading-relaxed line-clamp-2">
+            {reviews[0].review}
           </div>
         </div>
       )}

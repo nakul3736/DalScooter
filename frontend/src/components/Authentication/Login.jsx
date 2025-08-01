@@ -84,7 +84,6 @@ const Login = ({ onLogin }) => {
       }
       
     } catch (error) {
-      console.error('Login error:', error);
       setErrors({ submit: error.message });
     } finally {
       setIsSubmitting(false);
@@ -129,7 +128,6 @@ const Login = ({ onLogin }) => {
       }
       
     } catch (error) {
-      console.error('Login success handling error:', error);
       setErrors({ submit: 'Authentication completed but failed to load user data.' });
     }
   };
