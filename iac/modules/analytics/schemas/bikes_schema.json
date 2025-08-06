@@ -1,0 +1,62 @@
+[
+  {
+    "name": "bikeId",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "Unique bike identifier"
+  },
+  {
+    "name": "createdAt",
+    "type": "TIMESTAMP",
+    "mode": "NULLABLE",
+    "description": "Bike creation timestamp"
+  },
+  {
+    "name": "description",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Bike description"
+  },
+  {
+    "name": "location",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Bike location"
+  },
+  {
+    "name": "name",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Bike name"
+  },
+  {
+    "name": "ownerId",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Franchise owner ID"
+  },
+  {
+    "name": "pricePerHour",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Price per hour (stored as string for flexibility)"
+  },
+  {
+    "name": "status",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Bike status (available, booked, etc.)"
+  },
+  {
+    "name": "type",
+    "type": "STRING",
+    "mode": "NULLABLE",
+    "description": "Bike type"
+  },
+  {
+    "name": "updatedAt",
+    "type": "TIMESTAMP",
+    "mode": "NULLABLE",
+    "description": "Last update timestamp"
+  }
+] 
