@@ -5,7 +5,7 @@
 
 import { getCurrentUser, fetchAuthSession } from 'aws-amplify/auth';
 
-export const API_BASE_URL = process.env.REACT_APP_API_URL || 'YOUR_API_GATEWAY_URL_HERE';
+export const API_BASE_URL = process.env.REACT_APP_API_URL;
 
 /**
  * Create authenticated request headers
